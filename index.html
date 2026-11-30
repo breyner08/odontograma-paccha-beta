@@ -188,7 +188,7 @@ table.t td:last-child{text-align:right;font-weight:600}
     <div class="stat" id="sum"></div>
     <div class="row">
       <input id="q" placeholder="Buscar por nombre o grado" style="flex:1;min-width:180px">
-      <button class="btn" id="bXlsx">Descargar Excel</button>
+      <button class="btn" id="bXlsx">Descargar Excel</button><button class="btn" id="bMatriz">Matriz IOS (Excel)</button>
       <button class="btn" id="bCopy">Copiar tabla</button>
       <button class="btn" id="bBackup">Respaldo (iCloud)</button>
       <button class="btn" id="bPad">Padrón C.S.</button><input type="file" id="padFile" accept=".json,application/json" class="hide">
@@ -268,7 +268,7 @@ table.t td:last-child{text-align:right;font-weight:600}
       <label class="f hide" id="rEdadX" style="min-width:150px">Desde – hasta<span class="row" style="gap:6px;flex-wrap:nowrap"><input id="rE1" type="number" inputmode="numeric" min="0" max="120" placeholder="desde" style="width:70px"><input id="rE2" type="number" inputmode="numeric" min="0" max="120" placeholder="hasta" style="width:70px"></span></label>
       <button class="btn" id="rXlsx" style="align-self:flex-end">Descargar Excel</button>
     </div>
-    <div class="row" style="gap:8px;margin-top:10px;align-items:center"><button class="btn pri" id="bInf">📄 Informe final (PDF)</button><button class="btn" id="bInfTpl">Cargar plantilla (.docx)</button><input type="file" id="infFile" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hide"><span class="muted" id="infTplInfo" style="font-size:12px"></span></div>
+    <div class="row" style="gap:8px;margin-top:10px;align-items:center"><button class="btn pri" id="bInf">📄 Informe final (PDF)</button><button class="btn" id="bInfDoc">📝 Informe (Word)</button><button class="btn" id="bInfTpl">Cargar plantilla (.docx)</button><input type="file" id="infFile" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hide"><span class="muted" id="infTplInfo" style="font-size:12px"></span></div>
     <div id="infMsg" class="msg hide" style="margin-top:8px"></div>
     <details id="infRed" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">✍️ Redacción del informe con IA</summary>
       <div class="muted" style="font-size:12.5px;margin:6px 0">Redacta cada sección según el formato oficial (DOCUMENTO 11) en 3.ª persona y pasado, con búsqueda web y citas (🌐) y tu borrador .docx para lo que no encuentre. Revisa y corrige cada sección antes de generar el PDF; lo que falte queda marcado como [Por completar].</div>
@@ -767,6 +767,158 @@ $('#bXlsx').onclick=async()=>{
   }catch(e){if(e&&e.code==='declined')return;lmsg('No se pudo generar el Excel'+(e&&e.code?' ('+e.code+')':'')+'. Usa «Copiar tabla».')}
 };
 
+/* ================= Archivos de Office (.xlsx y .docx) generados en el teléfono, sin librerías ================= */
+const ZCRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function zCrc(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=ZCRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+async function zDeflate(u){if(typeof CompressionStream==='undefined')return null;try{const cs=new CompressionStream('deflate-raw');const w=cs.writable.getWriter();w.write(u);w.close();return new Uint8Array(await new Response(cs.readable).arrayBuffer())}catch(e){return null}}
+async function zipMake(files,type){const enc=new TextEncoder();const parts=[],cen=[];let off=0;
+  for(const f of files){const name=enc.encode(f.name);const raw=typeof f.data==='string'?enc.encode(f.data):f.data;const crc=zCrc(raw);let comp=f.store?null:await zDeflate(raw);const m=comp&&comp.length<raw.length?8:0;if(!m)comp=raw;
+    const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,m,true);lh.setUint16(12,0x21,true);lh.setUint32(14,crc,true);lh.setUint32(18,comp.length,true);lh.setUint32(22,raw.length,true);lh.setUint16(26,name.length,true);
+    parts.push(new Uint8Array(lh.buffer),name,comp);
+    const ch=new DataView(new ArrayBuffer(46));ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,m,true);ch.setUint16(14,0x21,true);ch.setUint32(16,crc,true);ch.setUint32(20,comp.length,true);ch.setUint32(24,raw.length,true);ch.setUint16(28,name.length,true);ch.setUint32(42,off,true);
+    cen.push(new Uint8Array(ch.buffer),name);off+=30+name.length+comp.length}
+  const cs=cen.reduce((a,b)=>a+b.length,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type})}
+const xE=s=>String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- XLSX ---------- */
+const XS={def:0,hd:1,cell:2,cc:3,date:4,num:5,grp:6,title:7,hdY:8,hdP:9,hdG:10,sec:11,note:12,pct:13,bold:14};
+const xCol=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+const xSerial=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(Date.UTC(+m[1],+m[2]-1,+m[3])-Date.UTC(1899,11,30))/864e5:null};
+const X_BRD='<border><left style="thin"><color rgb="FF808080"/></left><right style="thin"><color rgb="FF808080"/></right><top style="thin"><color rgb="FF808080"/></top><bottom style="thin"><color rgb="FF808080"/></bottom><diagonal/></border>';
+const X_STY='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="0.00"/><numFmt numFmtId="166" formatCode="0.0%"/></numFmts>'+
+ '<fonts count="4"><font><sz val="10"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="10"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="13"/><name val="Calibri"/><family val="2"/></font><font><i/><sz val="9"/><color rgb="FF555555"/><name val="Calibri"/><family val="2"/></font></fonts>'+
+ '<fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+['FFFF4B4B','FFFFFF00','FFFF6699','FFDCE6EA','FFF2F2F2','FFE2EFDA'].map(c=>'<fill><patternFill patternType="solid"><fgColor rgb="'+c+'"/><bgColor indexed="64"/></patternFill></fill>').join('')+'</fills>'+
+ '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+X_BRD+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="15">'+
+ [[0,0,0,0,''],[0,1,2,1,'c'],[0,0,0,1,'l'],[0,0,0,1,'c'],[164,0,0,1,'c'],[165,0,0,1,'c'],[0,1,6,1,'l'],[0,2,0,0,''],[0,1,3,1,'c'],[0,1,4,1,'c'],[0,1,5,1,'c'],[0,1,7,1,'l'],[0,3,0,0,''],[166,0,0,1,'c'],[0,1,0,1,'c']]
+  .map(([nf,fo,fi,bo,al])=>'<xf numFmtId="'+nf+'" fontId="'+fo+'" fillId="'+fi+'" borderId="'+bo+'" xfId="0"'+(nf?' applyNumberFormat="1"':'')+(fo?' applyFont="1"':'')+(fi?' applyFill="1"':'')+(bo?' applyBorder="1"':'')+(al?' applyAlignment="1"><alignment vertical="center"'+(al==='c'?' horizontal="center" wrapText="1"':'')+'/></xf>':'/>')).join('')+
+ '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+function xSheet(sh){const rows=[];(sh.rows||[]).forEach((r,ri)=>{if(!r)return;const cs=[];r.forEach((c,ci)=>{if(c===undefined)return;const ref=xCol(ci)+(ri+1);let v=c,s=null;
+    if(c!==null&&typeof c==='object'&&!(c instanceof Date)){v=c.v;s=c.s!=null?XS[c.s]:null;if(c.d!==undefined){const n=xSerial(c.d);v=n;if(s==null)s=XS.date;if(n==null){v=c.d||'';s=s===XS.date?XS.cc:s}}}
+    if(s==null)s=typeof v==='number'?XS.cc:XS.cell;
+    if(v==null||v===''||(typeof v==='number'&&!isFinite(v)))cs.push('<c r="'+ref+'" s="'+s+'"/>');
+    else if(typeof v==='number')cs.push('<c r="'+ref+'" s="'+s+'"><v>'+v+'</v></c>');
+    else cs.push('<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xE(v)+'</t></is></c>')});
+  const ht=sh.heights&&sh.heights[ri];rows.push('<row r="'+(ri+1)+'"'+(ht?' ht="'+ht+'" customHeight="1"':'')+'>'+cs.join('')+'</row>')});
+  const fz=sh.freeze?'<pane ySplit="'+sh.freeze+'" topLeftCell="A'+(sh.freeze+1)+'" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/>':'';
+  const cols=sh.cols&&sh.cols.length?'<cols>'+sh.cols.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+(w||9)+'" customWidth="1"/>').join('')+'</cols>':'';
+  return'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView workbookViewId="0">'+fz+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="14"/>'+cols+'<sheetData>'+rows.join('')+'</sheetData>'+
+    (sh.filter?'<autoFilter ref="'+sh.filter+'"/>':'')+(sh.merges&&sh.merges.length?'<mergeCells count="'+sh.merges.length+'">'+sh.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>':'')+'<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/></worksheet>'}
+function xlsxMake(sheets){const N=sheets.map((s,i)=>(s.name||'Hoja'+(i+1)).replace(/[\[\]:*?\/\\]/g,' ').slice(0,31));
+  const f=[{name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'},
+    {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/workbook.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+N.map((n,i)=>'<sheet name="'+xE(n)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets>'+
+      (sheets.some(s=>s.filter)?'<definedNames>'+sheets.map((s,i)=>s.filter?'<definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">\''+xE(N[i]).replace(/'/g,"''")+'\'!'+s.filter.replace(/([A-Z]+)(\d+)/g,'$$$1$$$2')+'</definedName>':'').join('')+'</definedNames>':'')+'</workbook>'},
+    {name:'xl/_rels/workbook.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:'xl/styles.xml',data:X_STY},...sheets.map((s,i)=>({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:xSheet(s)}))];
+  return zipMake(f,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+
+/* ---------- Matriz IOS (formato BD_IOS: epidemiológica, IHO, CPOD, CAPSO, clave y censo) ---------- */
+function mxPersons(){const byD={},byN={},all=[];
+  const add=(r,f)=>{const d=String(r.dni||'').replace(/\D/g,''),n=norm(r.nombre);let o=(d.length===8&&byD[d])||byN[n];if(!o){o={nombre:r.nombre};all.push(o)}if(d.length===8&&!byD[d])byD[d]=o;if(!byN[n])byN[n]=o;f(o)};
+  allRecords().forEach(r=>{const k=T_IHO.indexOf(r.tipo);if(k<0)return;add(r,o=>{const p=o['t'+k];if(!p||(r.actualizado||0)>(p.actualizado||0))o['t'+k]=r})});
+  return all}
+const mxNum=v=>v!=null&&v!==''&&/^-?\d+(\.\d+)?$/.test(String(v))?+v:(v==null?'':v);
+const mxIHO=r=>{if(!r)return'';const I=ihoInfo(r);return I.na||!I.full||I.iho==null?'':Math.round(I.iho*100)/100};
+const mxSext=r=>{if(!r)return'';const I=ihoInfo(r);if(I.na)return'No aplica';const f=a=>{const v=a.map(x=>typeof x==='number'?x:x==='x'?'NR':'-');const n=a.filter(x=>typeof x==='number');return v.join('+')+' = '+n.reduce((s,x)=>s+x,0)};return'IPB '+f(r.iho||[])+' · IPC '+f(ipcOf(r))};
+const mxIsAl=r=>/^\d+\s*º/.test(String(r.grado||''));
+function mxEpi(P){const H=['Interno','Sede','Comunidad','Grado y sección','N°','Apellidos y Nombres','Sexo','Sexo (0 = F, 1 = M)','Fecha de Nacimiento','Fecha de Examen','Edad','IHO-S diagnóstico','C','P','O','CPOD','c','e','o','ceod','Observación','IHO-S control 1','IHO-S control 2'];
+  const rows=[[{v:'BASE DE DATOS EPIDEMIOLÓGICA — INTERNADO DE ODONTOLOGÍA SOCIAL · SEDE PACCHA 2026',s:'title'}],[],H.map(h=>({v:h,s:'hd'})),[{v:ALUMNO.toUpperCase(),s:'bold'},{v:'PACCHA',s:'bold'}]];const merges=['A1:W1'];
+  const L=P.filter(o=>o.t0);const sec=r=>mxIsAl(r)?String(r.colegio||'I.E. Dos de Mayo').toUpperCase():'COMUNIDAD Y FAMILIAS';
+  const S={};L.forEach(o=>{const k=sec(o.t0);(S[k]=S[k]||[]).push(o)});
+  Object.keys(S).sort((a,b)=>(a==='COMUNIDAD Y FAMILIAS')-(b==='COMUNIDAD Y FAMILIAS')||a.localeCompare(b)).forEach(k=>{
+    const r0=rows.length+1;rows.push([undefined,undefined,{v:k,s:'sec'},{v:'',s:'sec'},{v:'',s:'sec'},{v:'',s:'sec'}]);merges.push('C'+r0+':F'+r0);let n=0;
+    const G={};S[k].forEach(o=>{const g=o.t0.grado||'—';(G[g]=G[g]||[]).push(o)});
+    Object.keys(G).sort((a,b)=>a.localeCompare(b,'es',{numeric:true})).forEach(g=>{rows.push([undefined,undefined,undefined,{v:g,s:'grp'}]);
+      G[g].sort((a,b)=>a.t0.nombre.localeCompare(b.t0.nombre)).forEach(o=>{const r=fixPos(JSON.parse(JSON.stringify(o.t0)));const k2=calc(r),p=k2.p,d=k2.d;const P_=r.dent!=='D',D_=r.dent!=='P';
+        rows.push([undefined,undefined,undefined,undefined,++n,r.nombre,r.sexo||'',r.sexo==='Femenino'?0:r.sexo==='Masculino'?1:'',{d:r.nac||''},{d:r.fecha||''},mxNum(r.edad),{v:mxIHO(r),s:'num'},
+          ...(P_?[p.C,p.P,p.O,p.C+p.P+p.O]:['','','','']),...(D_?[d.C,d.P,d.O,d.C+d.P+d.O]:['','','','']),r.obs||'',{v:mxIHO(o.t1),s:'num'},{v:mxIHO(o.t2),s:'num'}])})})});
+  rows.push([],[{v:'IHO-S = placa blanda (IPB) + placa calcificada (IPC), Greene y Vermillion (0–6). En los controles la IPC se registró como 0 (profilaxis y destartraje en el P.S. I-3 Paccha). CPOD en dentición permanente o mixta; ceod en decidua o mixta.',s:'note'}]);
+  return{name:'BD EPIDEMIOLOGICAS',rows,merges,freeze:3,heights:{2:30},cols:[22,10,24,16,5,36,10,10,12,12,6,10,5,5,5,6,5,5,5,6,22,10,10]}}
+function mxIhoSheet(P){const rows=[[{v:'IHO-S POR PERSONA: DIAGNÓSTICO Y CONTROLES',s:'title'}],[],['N°','Apellidos y nombres','Grado / grupo','IHO-S diagnóstico','Sextantes (diagnóstico)','IHO-S control 1','Sextantes (control 1)','IHO-S control 2','Sextantes (control 2)','Evolución final'].map(h=>({v:h,s:'hd'}))];
+  const L=P.filter(o=>o.t0).sort((a,b)=>(a.t0.grado||'').localeCompare(b.t0.grado||'','es',{numeric:true})||a.t0.nombre.localeCompare(b.t0.nombre));const cnt={};
+  L.forEach((o,i)=>{const v0=mxIHO(o.t0),v1=mxIHO(o.t1),v2=mxIHO(o.t2);const last=v2!==''?v2:v1;const ev=v0===''?'Sin IHO-S de diagnóstico':last===''?'Sin control':last<v0?'Mejoró':last>v0?'Empeoró / Recaída':'Sin cambio';cnt[ev]=(cnt[ev]||0)+1;
+    rows.push([i+1,o.t0.nombre,o.t0.grado||'',{v:v0,s:'num'},mxSext(o.t0),{v:v1,s:'num'},mxSext(o.t1),{v:v2,s:'num'},mxSext(o.t2),ev])});
+  rows.push([],[{v:'Resumen de la evolución: '+Object.entries(cnt).map(([k,v])=>k+' '+v).join(' · ')+'. IHO-S = IPB + IPC; en los controles la IPC se registró como 0 (profilaxis y destartraje).',s:'note'}]);
+  return{name:'IHO',rows,merges:['A1:J1'],freeze:3,heights:{2:30},cols:[5,36,16,11,34,11,34,11,34,18]}}
+function mxCpod(P){const L=P.filter(o=>o.t0).map(o=>{const r=fixPos(JSON.parse(JSON.stringify(o.t0)));const k=calc(r);return{r,o,edad:+r.edad,sexo:r.sexo,P:r.dent!=='D',D:r.dent!=='P',p:k.p,d:k.d}});
+  const rows=[],merges=[],H={};const ages=s=>[...new Set(s.map(x=>x.edad))].filter(x=>!isNaN(x)).sort((a,b)=>a-b);const m2=v=>({v:v==null?'':Math.round(v*100)/100,s:'num'});
+  const ix=(s,f)=>{const v=s.map(f).filter(x=>x!==''&&x!=null);return st(v)};
+  const block=(title,set,keys,lab)=>{const r0=rows.length+1;rows.push([{v:title,s:'bold'}]);const h1=rows.length+1;
+    rows.push([{v:'Edad',s:'hdG'},{v:'Número de individuos examinados',s:'hdG'},{v:lab,s:'hdG'},...Array(7).fill({v:'',s:'hdG'}),{v:'IHO-S',s:'hdG'},{v:'',s:'hdG'}]);
+    rows.push([{v:'',s:'hdG'},{v:'',s:'hdG'},...keys.flatMap(k=>[{v:k[0],s:'hdG'},{v:'',s:'hdG'}]),{v:'',s:'hdG'},{v:'',s:'hdG'}]);
+    rows.push([{v:'',s:'hdG'},{v:'',s:'hdG'},...Array(5).fill(0).flatMap(()=>[{v:'Prom.',s:'hdG'},{v:'D.E.',s:'hdG'}])]);
+    merges.push('A'+h1+':A'+(h1+2),'B'+h1+':B'+(h1+2),'C'+h1+':J'+h1,'K'+h1+':L'+(h1+1),...keys.map((k,i)=>xCol(2+i*2)+(h1+1)+':'+xCol(3+i*2)+(h1+1)));H[h1-1]=H[h1]=30;
+    [...ages(set),null].forEach(a=>{const s=a==null?set:set.filter(x=>x.edad===a);const row=[a==null?{v:'Total',s:'bold'}:a,a==null?{v:s.length,s:'bold'}:s.length];
+      keys.forEach(k=>{const t=st(s.map(k[1]));row.push(m2(t.m),m2(t.sd))});const t=ix(s,x=>mxIHO(x.r));row.push(m2(t.m),m2(t.sd));rows.push(row)});rows.push([],[])};
+  block('Índice ceod por edad (dentición decidua y mixta)',L.filter(x=>x.D),[['c',x=>x.d.C],['e',x=>x.d.P],['o',x=>x.d.O],['ceod',x=>x.d.C+x.d.P+x.d.O]],'Índice ceod');
+  block('Índice CPOD por edad (dentición permanente y mixta)',L.filter(x=>x.P),[['C',x=>x.p.C],['P',x=>x.p.P],['O',x=>x.p.O],['CPOD',x=>x.p.C+x.p.P+x.p.O]],'Índice CPOD');
+  {rows.push([{v:'Promedio del IHO-S por edad (diagnóstico y controles)',s:'bold'}]);const h1=rows.length+1;
+    rows.push([{v:'Edad',s:'hdG'},{v:'Número de individuos examinados',s:'hdG'},{v:'PROMEDIO IHO-S',s:'hdG'},{v:'',s:'hdG'},{v:'',s:'hdG'}]);rows.push([{v:'',s:'hdG'},{v:'',s:'hdG'},{v:'Diagnóstico',s:'hdG'},{v:'1er control',s:'hdG'},{v:'2do control',s:'hdG'}]);
+    merges.push('A'+h1+':A'+(h1+1),'B'+h1+':B'+(h1+1),'C'+h1+':E'+h1);H[h1-1]=30;
+    [...ages(L),null].forEach(a=>{const s=a==null?L:L.filter(x=>x.edad===a);rows.push([a==null?{v:'Total',s:'bold'}:a,s.length,...['t0','t1','t2'].map(k=>m2(st(s.map(x=>mxIHO(x.o[k])).filter(v=>v!=='')).m))])});rows.push([],[])}
+  {rows.push([{v:'Distribución de la población evaluada por edad y sexo',s:'bold'}]);const h1=rows.length+1;
+    rows.push([{v:'Edad',s:'hdG'},{v:'Número de individuos examinados',s:'hdG'},{v:'Femenino',s:'hdG'},{v:'',s:'hdG'},{v:'Masculino',s:'hdG'},{v:'',s:'hdG'}]);rows.push([{v:'',s:'hdG'},{v:'',s:'hdG'},{v:'Número',s:'hdG'},{v:'Porcentaje',s:'hdG'},{v:'Número',s:'hdG'},{v:'Porcentaje',s:'hdG'}]);
+    merges.push('A'+h1+':A'+(h1+1),'B'+h1+':B'+(h1+1),'C'+h1+':D'+h1,'E'+h1+':F'+h1);H[h1-1]=30;
+    [...ages(L),null].forEach(a=>{const s=a==null?L:L.filter(x=>x.edad===a);const f=s.filter(x=>x.sexo==='Femenino').length,m=s.filter(x=>x.sexo==='Masculino').length;rows.push([a==null?{v:'Total',s:'bold'}:a,s.length,f,{v:s.length?f/s.length:'',s:'pct'},m,{v:s.length?m/s.length:'',s:'pct'}])})}
+  return{name:'CPOD',rows,merges,heights:H,cols:[8,14,8,8,8,8,8,8,8,8,8,8]}}
+const MX_CAPH=['Marca temporal','NOMBRES Y APELLIDOS','EDAD','sexo','ETAPA','p0.','p1','p1.2','p2','p3','p2.','p3.','p4','CONOCE','p5.','p4.','p5','p6.','p6','p7.','p7','p8.','p8','p9.','p9','p10.','p10','p10.1.','p10.1','p10.2.','p10.2','p10.3.','CONSUM','p10.3','p11.','p11','USA','p12.','p12','cepilla','p13','COMIDA','p13.1.','p13.1','p13.2.','p13.2','p14.','p14','p15.','p15','p16.','p16','p16.1','p17.','p17','p18.','p18','p20','p21','p22','p23','p24','p25','p26','p27','SUMA','ACTITUD'];
+const MX_ETAPA=['Materno-infantil (0-5)','Niño (6-11)','Adolescente (12-17)','Adulto (18-59)','Adulto mayor (60 a más)'];
+function mxCapSheet(toma,name){const L=allCapso().filter(r=>r.toma===toma).sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)));
+  const H=[...MX_CAPH,'DNI','GRADO Y SECCIÓN','COLEGIO / GRUPO'];const rows=[H.map(h=>({v:h,s:'hdY'}))];const EK={'p0.':0,p1:1,p2:2,p3:3,p4:4};
+  L.forEach(r=>{const R=r.resp||{},S=capScores(r);const ed=+r.edad;const et=isNaN(ed)?null:ed<6?0:ed<=11?1:ed<=17?2:ed<=59?3:4;
+    rows.push(H.map(h=>{if(h==='Marca temporal')return{d:r.fecha||''};if(h==='NOMBRES Y APELLIDOS')return r.nombre||'';if(h==='EDAD')return mxNum(r.edad);if(h==='sexo')return r.sexo==='Femenino'?0:r.sexo==='Masculino'?1:'';
+      if(h==='ETAPA')return et==null?'':MX_ETAPA[et];if(h in EK)return et==null?'':(et===EK[h]?0:1);if(h==='CONOCE')return S.con==null?'':S.con;
+      if(h==='SUMA')return S.suma==null?'':S.suma;if(h==='ACTITUD')return S.suma==null?'':(S.suma>=CAP_CORTE?0:1);if(h==='DNI')return r.dni||'';if(h==='GRADO Y SECCIÓN')return r.grado||'';if(h==='COLEGIO / GRUPO')return r.colegio||'';
+      const b=h.replace(/\.$/,'');if(!CQ[b])return'';const v=R[b];if(v==null||v==='')return'';
+      if(h.endsWith('.')||b==='p13'||CAP_ACT.includes(b)){const c=capCode(b,v);return c==null?'':mxNum(c)}return String(v)}))});
+  return{name,rows,freeze:1,heights:{0:30},filter:'A1:'+xCol(H.length-1)+Math.max(2,rows.length),cols:H.map((h,i)=>i===1?34:i===0?12:i===4?20:h.length>6?12:7)}}
+function mxClave(){const R=[['','','','femenino=0, masculino=1'],['','','','si=0, no= 1'],['','','','sabe=0, no sabe=1'],['ETAPA DE PREVENCIÓN','p0','Prevención materno-infantil 0-6','consume= 0, No consume=1'],['','p1','Prevención niño 6-11','usa=0, no usa=1'],['','p2','Prevención adolescente 12-17','menor 6m=0, mayor 6m=1'],['','p3','Prevención adulto 18-59','favorable= 0, desfavorable=1'],['','p4','Prevención adulto mayor +60',''],
+    ['CONOCIMIENTOS','p5','mencione 5 alimentos que causen daño a sus dientes',''],['','p6','por qué es importante cepillarse los dientes',''],['','p7','qué partes de la boca debe limpiar diariamente',''],['','p8','cada cuánto tiempo se debe ir al dentista',''],['','p9','a qué edad se debe ir por primera vez al dentista','sexo femenino=0, masculino=1'],['','p10','sabe qué es el flúor',''],['','p10.1','qué acción tiene',''],['','p10.2','qué alimentos tiene el flúor',''],['','p10.3','en qué otros productos se puede encontrar el flúor',''],
+    ['PRÁCTICAS','p11','qué alimentos consumió usted ayer',''],['','p12','qué emplea usted para la limpieza de su boca',''],['','p13','cuántas veces al día se cepilla los dientes',''],['','p13.1','se cepilla los dientes después de cada comida',''],['','p13.2','se cepilla los dientes antes de dormir',''],['','p14','hace cuánto tiempo fue al dentista',''],['','p15','qué es lo que hace cuando tiene un dolor de muela',''],['','p16','¿emplea productos caseros para el dolor?',''],['','p16.1','Qué producto',''],['','p17','consumo de sal',''],['','p18','en qué se basa para elegir la marca de pasta dental que compra',''],
+    ['ACTITUDES','p20','[para evitar la aparición de caries dental es importante disminuir el consumo de dulces]','De acuerdo = 3 · Ni de acuerdo ni en desacuerdo = 2 · En desacuerdo = 1'],['','p21','[el tiempo que dura mi cepillo de dientes depende del número de veces que me cepillo de dientes]',''],['','p22','[se deben reemplazar los dulces por frutas en las comidas]',''],['','p23','[las personas se interesan en su salud cuando visitan al dentista por lo menos una vez al año]',''],['','p24','[los cepillos de dientes pueden ser compartidos por varios miembros de la familia]','(p24–p27 puntaje invertido)'],['','p25','[se debe visitar al dentista solamente cuando existe dolor de muela]',''],['','p26','[la elección de una pasta dental depende solamente del precio]',''],['','p27','[para comprar una bolsa de sal, ¿solo nos fijamos en el precio?]','Actitud favorable: suma ≥ '+String(CAP_CORTE).replace('.',',')]];
+  return{name:'CLAVE CAPSO',rows:R.map((r,i)=>i<3?[undefined,undefined,undefined,r[3]]:[{v:r[0],s:'grp'},{v:r[1],s:'cc'},r[2],{v:r[3],s:'note'}]),merges:['A4:A8','A9:A17','A18:A28','A29:A36'],cols:[22,8,70,46]}}
+function mxCenso(){const H=['Marca temporal','FAMILIA CASA','nombre y apellido','acude al servicio de salud\n0=no\n1=si','dni','relación con jefe de familia','fecha de nacimiento','edad','sexo\n0= femenino\n1= masculino','estado civil','es gestante\n0= no\n1= si\n2= si, con control','grado de instruccion ','asiste al colegio\n0=no\n1=si','condicion laboral','ocupacion','tenencia de la vivienda','numero de habitaciones','material de construccion','tipo de alumbrado','Abastecimiento de agua','Almacenamiento de agua','Eliminación de basura','Eliminación de excretas','Enfermedades','Fallecimientos'];
+  const rows=[H.map(h=>({v:h,s:'hdP'}))];const VK=['tenencia','hab','material','alumbrado','agua','almac','basura','excretas'];
+  allFam().slice().sort((a,b)=>(+a.num||0)-(+b.num||0)).forEach(f=>{const V=f.viv||{};(f.miembros||[]).filter(m=>m.nombre).forEach((m,i)=>{const a=m.nac?ageOf(m.nac,f.fecha||today()):null;
+    rows.push([{d:f.fecha||''},mxNum(f.num),m.nombre,mxNum(m.acude),m.dni||'',mxNum(m.rel),{d:m.nac||''},a!=null&&a>=0?a:mxNum(m.edad),mxNum(m.sexo),mxNum(m.civil),mxNum(m.gest),mxNum(m.instr),mxNum(m.col),mxNum(m.lab),mxNum(m.ocu),
+      ...VK.map(k=>i===0?mxNum(V[k]):''),i===0?(f.enf||[]).filter(Boolean).join('; '):'',i===0?(f.mue||[]).filter(Boolean).join('; '):''])})});
+  return{name:'BD CENSO',rows,freeze:1,heights:{0:64},filter:'A1:Y'+Math.max(2,rows.length),cols:[12,8,34,10,10,10,12,6,10,8,10,10,10,9,9,9,9,9,9,9,9,9,9,30,24]}}
+async function matrizIOS(){const P=mxPersons();const sh=[mxEpi(P),mxIhoSheet(P),mxCpod(P)];
+  CAP_TOMAS.forEach((t,i)=>{if(i===0||allCapso().some(r=>r.toma===t))sh.push(mxCapSheet(t,'BD CAPSO '+(i+1)))});sh.push(mxClave());if(allFam().length)sh.push(mxCenso());return xlsxMake(sh)}
+
+/* ---------- DOCX desde los bloques del informe ---------- */
+async function docxFromBlocks(blocks,IMG){IMG=IMG||{};const TW=pt=>Math.round((pt||0)*20);const TXW=595.3-70.9-56.7;const media=[];const used={};let did=0;
+  const rpr=r=>'<w:rPr>'+(r.b?'<w:b/>':'')+(r.i?'<w:i/>':'')+(r.u?'<w:u w:val="single"/>':'')+(r.sup?'<w:vertAlign w:val="superscript"/>':'')+'<w:sz w:val="'+Math.round((r.sz||11)*2)+'"/><w:szCs w:val="'+Math.round((r.sz||11)*2)+'"/></w:rPr>';
+  const run=r=>String(r.s==null?'':r.s).split('\n').map((t,i)=>(i?'<w:r>'+rpr(r)+'<w:br/></w:r>':'')+(t?'<w:r>'+rpr(r)+'<w:t xml:space="preserve">'+xE(t)+'</w:t></w:r>':'')).join('');
+  const JC={both:'both',justify:'both',left:'left',start:'left',center:'center',right:'right',end:'right'};
+  const para=(p,inCell)=>{const ind=p.indL||p.indF?'<w:ind w:left="'+TW(p.indL||0)+'"'+(p.indF<0?' w:hanging="'+TW(-p.indF)+'"':p.indF>0?' w:firstLine="'+TW(p.indF)+'"':'')+'/>':'';
+    const sp='<w:spacing w:before="'+TW(p.before||0)+'" w:after="'+TW(p.after||0)+'"'+(p.line?' w:line="'+Math.round(240*p.line)+'" w:lineRule="auto"':inCell?' w:line="240" w:lineRule="auto"':'')+'/>';
+    const lab=p.lab?'<w:r>'+rpr(p.runs&&p.runs[0]||{})+'<w:t xml:space="preserve">'+xE(p.lab)+'</w:t></w:r><w:r><w:tab/></w:r>':'';
+    const tabs=p.lab&&p.indL?'<w:tabs><w:tab w:val="left" w:pos="'+TW(p.indL)+'"/></w:tabs>':'';
+    return'<w:p><w:pPr>'+(p.keep?'<w:keepNext/>':'')+(p.pbb?'<w:pageBreakBefore/>':'')+tabs+sp+ind+'<w:jc w:val="'+(JC[p.al]||'left')+'"/></w:pPr>'+lab+(p.runs||[]).map(run).join('')+'</w:p>'};
+  const image=(b,maxW)=>{const im=IMG[b.id];if(!im||!im.b64)return'';let rid=used[b.id];if(!rid){rid='rIdM'+(media.length+1);used[b.id]=rid;media.push({rid,name:'media/'+b.id+'.jpg',b64:im.b64})}
+    let w=Math.min(b.w||300,maxW||TXW);let h=w*im.h/im.w;if(h>700){h=700;w=h*im.w/im.h}const cx=Math.round(w*12700),cy=Math.round(h*12700);did++;
+    return'<w:p><w:pPr><w:spacing w:before="60" w:after="60"/><w:jc w:val="'+(JC[b.al]||'center')+'"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+did+'" name="Imagen '+did+'"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="'+did+'" name="'+b.id+'.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>'};
+  const table=t=>{let cols=(t.cols||[]).map(x=>+x||0);const nc=Math.max(cols.length,...t.rows.map(r=>r.cells.reduce((a,c)=>a+(c.span||1),0)));while(cols.length<nc)cols.push(0);
+    const free=cols.filter(x=>!x).length;const sum0=cols.reduce((a,b)=>a+b,0);if(free)cols=cols.map(x=>x||Math.max(30,(TXW-sum0)/free));const sum=cols.reduce((a,b)=>a+b,0);if(sum>TXW)cols=cols.map(x=>x*TXW/sum);
+    const g=cols.map(TW);const brd='<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(s=>'<w:'+s+' w:val="single" w:sz="4" w:space="0" w:color="808080"/>').join('')+'</w:tblBorders>';
+    return'<w:tbl><w:tblPr><w:tblW w:w="'+g.reduce((a,b)=>a+b,0)+'" w:type="dxa"/>'+(t.center?'<w:jc w:val="center"/>':'')+brd+'<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="57" w:type="dxa"/><w:right w:w="57" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+g.map(w=>'<w:gridCol w:w="'+w+'"/>').join('')+'</w:tblGrid>'+
+      t.rows.map(r=>{let ci=0;return'<w:tr><w:trPr><w:cantSplit/>'+(r.h?'<w:tblHeader/>':'')+'</w:trPr>'+r.cells.map(c=>{const sp=c.span||1;const w=g.slice(ci,ci+sp).reduce((a,b)=>a+b,0);const cw=cols.slice(ci,ci+sp).reduce((a,b)=>a+b,0);ci+=sp;
+        const ps=(c.ps||[]).map(p=>p.t==='img'?image(p,cw-6):para(p,1)).join('')||'<w:p/>';
+        return'<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+(sp>1?'<w:gridSpan w:val="'+sp+'"/>':'')+(c.vm==='r'?'<w:vMerge w:val="restart"/>':c.vm==='c'?'<w:vMerge/>':'')+(c.fill?'<w:shd w:val="clear" w:color="auto" w:fill="'+String(c.fill).replace('#','')+'"/>':'')+'<w:vAlign w:val="center"/></w:tcPr>'+(c.vm==='c'?'<w:p/>':ps)+'</w:tc>'}).join('')+'</w:tr>'}).join('')+'</w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>'};
+  const body=blocks.map(b=>b.t==='p'?para(b):b.t==='tbl'?table(b):b.t==='img'?image(b):b.t==='pb'?'<w:p><w:r><w:br w:type="page"/></w:r></w:p>':'').join('');
+  const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+  const doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document '+NS+'><w:body>'+body+'<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1134" w:left="1418" w:header="709" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const sty='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="es-PE"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>';
+  const ftr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="18"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="18"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>';
+  const b64u=s=>{const bin=atob(s);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u};
+  const files=[{name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'},
+    {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:'word/_rels/document.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'+media.map(m=>'<Relationship Id="'+m.rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="'+m.name+'"/>').join('')+'</Relationships>'},
+    {name:'word/document.xml',data:doc},{name:'word/styles.xml',data:sty},{name:'word/footer1.xml',data:ftr},...media.map(m=>({name:'word/'+m.name,data:b64u(m.b64),store:1}))];
+  return zipMake(files,'application/vnd.openxmlformats-officedocument.wordprocessingml.document')}
+
 /* ---------- ficha PDF ---------- */
 const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 function tw(str,size,bold){let w=0;for(const ch of str){let c=ch.normalize('NFD').charCodeAt(0);if(ch==='º')c=111;const XW={'—':1000,'–':556,'“':333,'”':333,'‘':222,'’':222,'•':350,'…':1000,'°':400,'«':556,'»':556,'¿':611,'¡':333,'²':333,'³':333,'·':278,'\u00a0':278};const v=XW[ch]!=null?XW[ch]:(c>=32&&c<=126)?HW[c-32]:556;w+=v}return w/1000*size*(bold?1.06:1)}
@@ -951,7 +1103,7 @@ $('#pvDl').onclick=async()=>{
     m.className='msg ok';m.textContent='PDF descargado.';
   }catch(e){if(e&&e.code==='declined')return;m.className='msg';m.textContent='No se pudo descargar el PDF'+(e&&e.code?' ('+e.code+')':'')+'.'}
 };
-window.__ficha={buildFicha,toPDF,toSVG,buildCapso:r=>buildCapso(r),buildCenso:r=>buildCenso(r),parseDocx:b=>parseDocx(b),buildInforme:t=>buildInforme(t),infBuild:t=>infBuild(t),infBuild2:(t,s)=>infBuild2(t,s),infPrompt:(k,t)=>infPrompt(INF_G.find(g=>g.k===k),t,infData()),aiJoin:o=>aiJoin(o),aiSplit:t=>aiSplit(t)};window.__getSec=()=>INF_SEC||{};
+window.__office={matrizIOS:()=>matrizIOS(),docxFromBlocks:(b,i)=>docxFromBlocks(b,i),infBlocks:t=>(typeof infBuild2==='function'?infBuild2(t,{}):infBuild(t)).blocks};window.__ficha={buildFicha,toPDF,toSVG,buildCapso:r=>buildCapso(r),buildCenso:r=>buildCenso(r),parseDocx:b=>parseDocx(b),buildInforme:t=>buildInforme(t),infBuild:t=>infBuild(t),infBuild2:(t,s)=>infBuild2(t,s),infPrompt:(k,t)=>infPrompt(INF_G.find(g=>g.k===k),t,infData()),aiJoin:o=>aiJoin(o),aiSplit:t=>aiSplit(t)};window.__getSec=()=>INF_SEC||{};
 /* ---- PDF del CAPSO (formato del cuestionario UPCH) ---- */
 function wrapTxt(str,size,maxW,bold){const out=[];String(str||'').split('\n').forEach(par=>{const ws=par.split(/\s+/).filter(Boolean);let line='';ws.forEach(w=>{const t=line?line+' '+w:w;if(tw(t,size,bold)>maxW&&line){out.push(line);line=w}else line=t});out.push(line)});return out}
 function buildCapso(r){
@@ -2386,6 +2538,11 @@ $('#infFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!db){
   catch(err){infMsg('No se pudo leer la plantilla: '+esc(err&&err.message||'error'))}};
 $('#infRed').addEventListener('toggle',e=>{if(e.target.open)infSecInit()});
 async function infInfo(){try{const T=await infLoadTpl();$('#infTplInfo').textContent=T?'Plantilla: '+(T.meta.archivo||'informe')+' · cargada el '+toDMY(T.meta.fecha):'Aún no has cargado la plantilla del informe (.docx).'}catch(e){}}
+$('#bMatriz').onclick=async()=>{if(!downloads){lmsg('La descarga no está disponible aquí.');return}lmsg('Generando la matriz…',true);
+  try{const blob=await matrizIOS();await downloads.save({filename:'BD IOS '+ALUMNO+' '+today()+'.xlsx',data:blob});lmsg('Matriz IOS descargada.',true)}catch(e){if(e&&e.code==='declined')return;console.error(e);lmsg('No se pudo generar la matriz: '+(e&&e.message||e))}};
+$('#bInfDoc').onclick=async()=>{if(!downloads){infMsg('La descarga no está disponible aquí.');return}infMsg('Preparando el informe en Word…',true);
+  try{const T=(await infLoadTpl())||{blocks:[],imgs:{}};let S={};try{S=await infLoadSecs(true)}catch(e){S=INF_SEC||{}}const blocks=infBuild2(T,S).blocks;const blob=await docxFromBlocks(blocks,T.imgs||{});await downloads.save({filename:'Informe final IOS Paccha '+today()+'.docx',data:blob});infMsg('Informe en Word descargado. Ábrelo en Word o Google Docs para editarlo.',true)}
+  catch(e){if(e&&e.code==='declined')return;console.error(e);infMsg('No se pudo generar el Word: '+esc(e&&e.message||String(e)))}};
 $('#bInf').onclick=async()=>{infMsg('Preparando el informe…',true);
   try{const T=(await infLoadTpl())||{blocks:[],imgs:{}};let S={};try{S=await infLoadSecs(true)}catch(e){S=INF_SEC||{}}
     openPDF({nombre:'Informe final',fecha:today(),_tpl:Object.assign({},T,{_sec:S})},'informe');infMsg(T.blocks.length?'':'Se generó sin tu borrador (.docx): la carátula, las imágenes y el Anexo 5 salen de él.',true)}
@@ -2525,7 +2682,7 @@ window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTim
 /* ---------- descargas (compartir / guardar en Archivos) ---------- */
 downloads={save:async({filename,data})=>{
   const ext=filename.split('.').pop().toLowerCase();
-  const type={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json',csv:'text/csv'}[ext]||'application/octet-stream';
+  const type={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json',csv:'text/csv',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}[ext]||'application/octet-stream';
   const blob=data instanceof Blob?new Blob([data],{type}):new Blob([data],{type});
   const file=new File([blob],filename,{type});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
