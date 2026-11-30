@@ -2131,6 +2131,8 @@ function infData(){
   items.filter(it=>it.v[0].p!=null&&it.v[0].p<TH).forEach(it=>{const b=it.v[0].p*100;OE.push({kind:'capso',k:it.k,dom:it.dom,base:b,meta:Math.min(90,ceil5(b+30)),txt:it.txt,it})});
   const actDef=actF[0].p!=null&&actF[0].p<TH;if(actDef){const b=actF[0].p*100;OE.push({kind:'act',dom:'act',base:b,meta:Math.min(90,ceil5(b+30)),txt:'presenta una actitud favorable hacia el cuidado de la salud oral (puntaje de 18,7 a 24)'})}
   const ihoDef=ih[0].rmP!=null&&ih[0].rmP>0.4;if(ihoDef){const b=ih[0].rmP*100;OE.push({kind:'iho',dom:'iho',base:b,meta:Math.max(10,floor5(b-30)),txt:'con índice de higiene oral simplificado (IHO-S) regular o malo'})}
+  /* máximo 10 objetivos específicos: se priorizan la higiene oral (IHO-S) y los indicadores más deficientes */
+  const MAXOE=10,nDef=OE.length;if(OE.length>MAXOE){OE.sort((a,b)=>(a.kind==='iho'?-1:a.base)-(b.kind==='iho'?-1:b.base));OE.splice(MAXOE)}
   const domOrd={con:0,pra:1,act:2,iho:3};OE.sort((a,b)=>domOrd[a.dom]-domOrd[b.dom]||a.base-b.base);
   OE.forEach((o,i)=>o.n=i+1);
   /* persona censada = toda persona evaluada (odontograma y/o CAPSO), sea alumno, integrante de familia o poblador: mismo trato */
@@ -2142,7 +2144,7 @@ function infData(){
   const cens=[];FAMS.forEach(f=>(f.miembros||[]).forEach(m=>{if(!m.nombre)return;const sx=m.sexo==='0'?'Femenino':m.sexo==='1'?'Masculino':'';cens.push(Object.assign({},m,{sx,fam:f}));
     const d=String(m.dni||'').replace(/\D/g,'');const o=(d.length===8&&byD[d])||byN[norm(m.nombre)];if(o){o.fam=true;if(!o.instr&&IMAP[m.instr])o.instr=IMAP[m.instr];if(!o.sexo&&sx)o.sexo=sx;if(o.edad==null)o.edad=ed(m.edad)}}));
   const censados=PP.filter(o=>o.odo||o.cap);
-  return{R,C,FAMS,V,dx,byT,ih,capT,items,actF,conM,likItems,OE,actDef,ihoDef,persons:censados,PP,cens,ipbOf}}
+  return{R,C,FAMS,V,dx,byT,ih,capT,items,actF,conM,likItems,OE,nDef,actDef,ihoDef,persons:censados,PP,cens,ipbOf}}
 
 const POB='la población adolescente de la I.E. «Dos de Mayo» y sus familias del centro poblado Paccha';
 function infObjetivos(Dt){
@@ -2157,7 +2159,7 @@ function infObjetivos(Dt){
   B.push(iH('Objetivos específicos',{sz:11.5}));
   d.forEach(o=>B.push(iL(o.kind==='iho'?'Reducir el porcentaje de la población '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'% o menos (IHO-S promedio en el diagnóstico: '+fx(Dt.ih[0].m)+').'
     :'Incrementar el porcentaje de la población que '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'% o más.',(o.n)+'.')));
-  B.push(iP('Línea de base: CAPSO de diagnóstico (n = '+Dt.capT[0].length+') y fichas epidemiológicas de diagnóstico (n = '+Dt.dx.length+'). Se consideró deficiente todo indicador con menos del 60 % de respuestas favorables (o más del 40 % con IHO-S regular/malo); la meta propuesta es una mejora de 30 puntos porcentuales (tope 90 %).',{sz:9,i:1,before:4}));
+  B.push(iP('Línea de base: CAPSO de diagnóstico (n = '+Dt.capT[0].length+') y fichas epidemiológicas de diagnóstico (n = '+Dt.dx.length+'). Se consideró deficiente todo indicador con menos del 60 % de respuestas favorables (o más del 40 % con IHO-S regular/malo); la meta propuesta es una mejora de 30 puntos porcentuales (tope 90 %).'+(Dt.nDef>Dt.OE.length?' Se identificaron '+Dt.nDef+' indicadores deficientes; se priorizaron los '+Dt.OE.length+' más deficientes (máximo 10 objetivos específicos).':''),{sz:9,i:1,before:4}));
   return B}
 const AGE6=[['Menos de 1 año',0,0],['1 a 3 años',1,3],['4 a 5 años',4,5],['6 a 12 años',6,12],['13 a 17 años',13,17],['18 a 64 años',18,64],['65 años a más',65,200]];
 function pobTabla(L,groups,sexKey){const tot=L.length||1;const rows=[];let tH=0,tM=0;
@@ -2228,6 +2230,7 @@ function actsFor(o){if(o.dom==='con')return /fluor|flúor|sal|pasta/.test(o.txt)
   return o.dom==='act'?ACTS.act.a:ACTS.iho.a}
 function fechas(Dt){const f=a=>a.map(r=>r.fecha).filter(Boolean).sort();const d0=f([...Dt.dx,...Dt.capT[0]]);const c1=f([...Dt.byT[1],...Dt.capT[1]]),c2=f([...Dt.byT[2],...Dt.capT[2]]);
   const rg=a=>a.length?(a[0]===a[a.length-1]?toDMY(a[0]):toDMY(a[0])+' al '+toDMY(a[a.length-1])):null;return{dx:rg(d0)||'—',c1:rg(c1)||'26/11/2026 (programado)',c2:rg(c2)||'27/11/2026 (programado)',int:'23/11/2026 al 25/11/2026'}}
+const unidadAct=a=>/Control de/.test(a)?'Control realizado':/Profilaxis/.test(a)?'Persona atendida':/material/.test(a)?'Material entregado':/Referencia/.test(a)?'Paciente referido':'Persona capacitada';
 function anexo3(Dt){const B=[];const N0=Math.max(Dt.dx.length,Dt.capT[0].length);const Fd=fechas(Dt);const V=Dt.V;
   const cpod=st(V.filter(v=>v.P).map(v=>v.CPOD)).m,prev=V.length?V.filter(v=>(v.P?v.CPOD:0)+(v.D?v.ceod:0)>0).length/V.length:null;
   B.push(iH('1. Justificación'));
@@ -2250,13 +2253,14 @@ function anexo3(Dt){const B=[];const N0=Math.max(Dt.dx.length,Dt.capT[0].length)
   ['Coordinación previa con la dirección de la I.E. «Dos de Mayo» y con el jefe del C.S. I-3 Paccha para programar las fechas de intervención.','Metodología participativa (demostraciones, dinámicas y sociodramas) adaptada a adolescentes, con mensajes simples y repetidos.','Involucramiento de docentes tutores y padres de familia como reforzadores de los mensajes en el aula y en el hogar.','Retroalimentación individual con el resultado del control de placa para motivar la mejora.','Visitas domiciliarias a las familias censadas para extender los mensajes a la comunidad.','Evaluación con los mismos instrumentos del diagnóstico (CAPSO e IPB) para medir el cambio.'].forEach(t=>B.push(iL(t)));
   B.push(iH('7. Cronograma de ejecución'));
   B.push(iT([['Actividad','Fecha','Responsable']],[['Diagnóstico: ficha epidemiológica, IHO-S y CAPSO 1',Fd.dx,'Interno de odontología'],['Censo de habitantes (familias)',(()=>{const a=Dt.FAMS.map(f=>f.fecha).filter(Boolean).sort();return a.length?toDMY(a[0])+' al '+toDMY(a[a.length-1]):'—'})(),'Interno de odontología'],['Sesiones educativas y demostrativas (intervención)',Fd.int,'Interno de odontología / docentes'],['1er control: IHO y CAPSO 2',Fd.c1,'Interno de odontología'],['2do control: IHO y CAPSO 3',Fd.c2,'Interno de odontología'],['Análisis de resultados e informe final','Diciembre 2026','Interno de odontología']].map(r=>[{s:r[0],al:'left'},r[1],r[2]]),[260,120,120],{leftFirst:1}));
-  B.push(iH('Matrices de programación por objetivo específico'));
-  Dt.OE.forEach(o=>{B.push(iP([{s:'OE'+o.n+'. ',b:1},o.kind==='iho'?'Reducir el porcentaje de la población '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.':'Incrementar el porcentaje de la población que '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.'],{before:6,keep:1,al:'left'}));
-    B.push(iT([['Actividad','Meta','Unidad de medida','Indicador','Fecha','Responsable']],actsFor(o).map(a=>[{s:a,al:'left'},N0,/Control de/.test(a)?'Control realizado':/Profilaxis/.test(a)?'Persona atendida':/material/.test(a)?'Material entregado':/Referencia/.test(a)?'Paciente referido':'Persona capacitada',o.kind==='iho'?'% con IHO-S regular/malo':'% que '+o.txt.split(' ').slice(0,4).join(' ')+'…',Fd.int,'Interno']),[190,40,70,110,70,50],{leftFirst:1}))});
+  B.push(iH('8. Matriz de programación por objetivo específico'));
+  {const rows=[];Dt.OE.forEach(o=>{rows.push([{s:'OE'+o.n+'. '+(o.kind==='iho'?'Reducir el porcentaje de la población '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.':'Incrementar el porcentaje de la población que '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.'),span:6,al:'left',b:1,fill:'#F2F2F2'}]);
+      actsFor(o).forEach(a=>rows.push([{s:a,al:'left'},N0,unidadAct(a),o.kind==='iho'?'% con IHO-S regular/malo':'% que '+o.txt.split(' ').slice(0,4).join(' ')+'…',Fd.int,'Interno']))});
+    if(rows.length)B.push(iT([['Actividad','Meta','Unidad de medida','Indicador','Fecha','Responsable']],rows,[190,40,70,110,70,50],{leftFirst:1}))}
   return B}
 function anexo4(Dt){const B=[];const N0=Math.max(Dt.dx.length,Dt.capT[0].length);const T=Dt.capT;const last=T[2].length?2:T[1].length?1:0;const lastI=Dt.byT[2].length?2:Dt.byT[1].length?1:0;
   B.push(iP('Para cada objetivo específico se presentan las actividades realizadas, su producto (meta y unidad de medida) y la evaluación con indicadores de cobertura, volumen de atenciones y variación del indicador entre el diagnóstico y los controles.',{after:8}));
-  Dt.OE.forEach(o=>{B.push(iP([{s:'OBJETIVO ESPECÍFICO '+o.n+'. ',b:1},o.kind==='iho'?'Reducir el porcentaje de la población '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.':'Incrementar el porcentaje de la población que '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.'],{before:8,keep:1,al:'left'}));
+  const rows4=[];Dt.OE.forEach(o=>{rows4.push([{s:'OBJETIVO ESPECÍFICO '+o.n+'. '+(o.kind==='iho'?'Reducir el porcentaje de la población '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.':'Incrementar el porcentaje de la población que '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.'),span:4,al:'left',b:1,fill:'#F2F2F2'}]);
     let ev;
     if(o.kind==='iho'){const ih=Dt.ih;const c=ih[lastI];
       ev=lastI?'Cobertura del control: '+c.n+' de '+ih[0].n+' ('+pc(ih[0].n?c.n/ih[0].n:null)+'). IHO-S regular/malo: diagnóstico '+pc(ih[0].rmP)+(ih[1].n?' → 1er control '+pc(ih[1].rmP):'')+(ih[2].n?' → 2do control '+pc(ih[2].rmP):'')+'. IHO-S promedio: '+fx(ih[0].m)+(ih[1].n?' → '+fx(ih[1].m):'')+(ih[2].n?' → '+fx(ih[2].m):'')+'. Meta: '+fx(o.meta,0)+'% o menos → '+(c.rmP!=null&&c.rmP*100<=o.meta?'LOGRADA':'NO LOGRADA')+'.'
@@ -2264,8 +2268,8 @@ function anexo4(Dt){const B=[];const N0=Math.max(Dt.dx.length,Dt.capT[0].length)
     else{const v=o.kind==='act'?Dt.actF[last]:o.it.v[last];const p=v.p;
       ev=last?'Cobertura del CAPSO de control: '+T[last].length+' de '+T[0].length+' ('+pc(T[0].length?T[last].length/T[0].length:null)+'). Indicador: '+fx(o.base,1)+'% en el diagnóstico → '+(p!=null?fx(p*100,1)+'%':'sin dato')+' en el CAPSO '+(last+1)+' (variación '+(p!=null?(p*100-o.base>=0?'+':'')+fx(p*100-o.base,1)+' puntos':'—')+'). Meta: '+fx(o.meta,0)+'% → '+(p!=null&&p*100>=o.meta?'LOGRADA':'NO LOGRADA')+'.'
         :'Pendiente: aún no hay CAPSO de control (CAPSO 2 o 3) registrados en la app.'}
-    const acts=actsFor(o);const rows=acts.map((a,i)=>[{s:a,al:'left'},N0,/Control de placa/.test(a)?'Control realizado':/material/.test(a)?'Material entregado':/Referencia/.test(a)?'Paciente referido':'Persona capacitada',i===0?{s:ev,al:'left',vm:'r',sz:8}:{s:'',vm:'c'}]);
-    B.push(iT([[{s:'ACTIVIDAD',vm:'r'},{s:'PRODUCTO',span:2},{s:'EVALUACIÓN',vm:'r'}],[{s:'',vm:'c'},'META','UNIDAD DE MEDIDA',{s:'',vm:'c'}]],rows,[170,45,80,175],{leftFirst:1}))});
+    actsFor(o).forEach((a,i)=>rows4.push([{s:a,al:'left'},N0,unidadAct(a),i===0?{s:ev,al:'left',vm:'r',sz:8}:{s:'',vm:'c'}]))});
+  if(rows4.length)B.push(iT([[{s:'ACTIVIDAD',vm:'r'},{s:'PRODUCTO',span:2},{s:'EVALUACIÓN',vm:'r'}],[{s:'',vm:'c'},'META','UNIDAD DE MEDIDA',{s:'',vm:'c'}]],rows4,[170,45,80,175],{leftFirst:1}));
   if(!Dt.OE.length)B.push(iP('No se definieron objetivos específicos (no se identificaron indicadores deficientes).',{i:1}));
   return B}
 
