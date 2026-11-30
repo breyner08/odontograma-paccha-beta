@@ -118,6 +118,43 @@ async function verifyToken(token, env) {
   return payload;
 }
 
+async function texto(body, env, origin) {
+  const prompt = typeof body.prompt === "string" ? body.prompt.slice(0, 60000) : "";
+  if (!prompt) return json({ error: "Falta el texto" }, 400, origin);
+  const sys = typeof body.system === "string" ? body.system.slice(0, 30000) : "";
+  const tools = body.web ? [{ type: "web_search_20250305", name: "web_search", max_uses: Math.min(8, +body.web || 5), user_location: { type: "approximate", country: "PE", region: "Piura", city: "Chulucanas", timezone: "America/Lima" } }] : undefined;
+  const msgs = [{ role: "user", content: prompt }];
+  let out = null, uso = null;
+  for (let i = 0; i < 4; i++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: env.MODEL || MODEL, max_tokens: 8000, system: sys ? [{ type: "text", text: sys, cache_control: { type: "ephemeral" } }] : undefined, tools, messages: msgs })
+    });
+    out = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = (out.error && out.error.message) || ("Error " + r.status);
+      return json({ error: /web.?search/i.test(msg) ? "La búsqueda web no está activada en la consola de Anthropic." : r.status === 429 ? "Demasiadas solicitudes; espera un momento." : msg }, 502, origin);
+    }
+    uso = out.usage || uso;
+    if (out.stop_reason !== "pause_turn") break;
+    msgs.push({ role: "assistant", content: out.content });
+  }
+  const fuentes = [], partes = [];
+  for (const c of out.content || []) {
+    if (c.type !== "text") continue;
+    const cs = [];
+    for (const x of c.citations || []) {
+      if (!x.url) continue;
+      let k = fuentes.findIndex(f => f.url === x.url);
+      if (k < 0) { fuentes.push({ url: x.url, title: x.title || x.url }); k = fuentes.length - 1; }
+      if (!cs.includes(k)) cs.push(k);
+    }
+    partes.push({ t: c.text, c: cs });
+  }
+  return json({ ok: true, partes, fuentes, uso }, 200, origin);
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -134,6 +171,7 @@ export default {
     if (len > MAX_BYTES) return json({ error: "Imagen demasiado grande" }, 413, origin);
     let body;
     try { body = await request.json(); } catch (e) { return json({ error: "Solicitud inválida" }, 400, origin); }
+    if (body.mode === "texto") return texto(body, env, origin);
     const imgs = Array.isArray(body.images) ? body.images.slice(0, 2) : [];
     if (!imgs.length || imgs.some(i => !/^image\/(jpeg|png|webp)$/.test(i.media_type) || typeof i.data !== "string")) return json({ error: "Falta la foto" }, 400, origin);
 

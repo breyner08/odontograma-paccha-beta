@@ -259,6 +259,10 @@ table.t td:last-child{text-align:right;font-weight:600}
     </div>
     <div class="row" style="gap:8px;margin-top:10px;align-items:center"><button class="btn pri" id="bInf">📄 Informe final (PDF)</button><button class="btn" id="bInfTpl">Cargar plantilla (.docx)</button><input type="file" id="infFile" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hide"><span class="muted" id="infTplInfo" style="font-size:12px"></span></div>
     <div id="infMsg" class="msg hide" style="margin-top:8px"></div>
+    <details id="infRed" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">✍️ Redacción del informe con IA</summary>
+      <div class="muted" style="font-size:12.5px;margin:6px 0">Redacta cada sección según el formato oficial (DOCUMENTO 11) en 3.ª persona y pasado, con búsqueda web y citas (🌐) y tu borrador .docx para lo que no encuentre. Revisa y corrige cada sección antes de generar el PDF; lo que falte queda marcado como [Por completar].</div>
+      <div class="row" style="gap:8px"><button class="btn pri" id="infAll">Redactar todo lo pendiente</button></div>
+      <div id="infSecs" style="margin-top:6px"></div></details>
     <div class="muted" style="margin-top:6px">Se calcula con los registros guardados. Prom. = promedio; D.E. = desviación estándar. En las comparaciones pareadas solo entran las personas que tienen ambas tomas (se emparejan por nombre).</div>
     <div id="rMsg" class="msg hide"></div>
   </div>
@@ -934,7 +938,7 @@ $('#pvDl').onclick=async()=>{
     m.className='msg ok';m.textContent='PDF descargado.';
   }catch(e){if(e&&e.code==='declined')return;m.className='msg';m.textContent='No se pudo descargar el PDF'+(e&&e.code?' ('+e.code+')':'')+'.'}
 };
-window.__ficha={buildFicha,toPDF,toSVG,buildCapso:r=>buildCapso(r),buildCenso:r=>buildCenso(r),parseDocx:b=>parseDocx(b),buildInforme:t=>buildInforme(t),infBuild:t=>infBuild(t)};
+window.__ficha={buildFicha,toPDF,toSVG,buildCapso:r=>buildCapso(r),buildCenso:r=>buildCenso(r),parseDocx:b=>parseDocx(b),buildInforme:t=>buildInforme(t),infBuild:t=>infBuild(t),infBuild2:(t,s)=>infBuild2(t,s),infPrompt:(k,t)=>infPrompt(INF_G.find(g=>g.k===k),t,infData()),aiJoin:o=>aiJoin(o),aiSplit:t=>aiSplit(t)};window.__getSec=()=>INF_SEC||{};
 /* ---- PDF del CAPSO (formato del cuestionario UPCH) ---- */
 function wrapTxt(str,size,maxW,bold){const out=[];String(str||'').split('\n').forEach(par=>{const ws=par.split(/\s+/).filter(Boolean);let line='';ws.forEach(w=>{const t=line?line+' '+w:w;if(tw(t,size,bold)>maxW&&line){out.push(line);line=w}else line=t});out.push(line)});return out}
 function buildCapso(r){
@@ -2137,7 +2141,217 @@ function infBuild(tpl){
     const a5=find(/^anexo 5$/,a4+1);if(a4>=0){let s=a4+1;if(/evaluacion de la intervencion/.test(tx(blocks[s])))s++;const e=a5>a4?a5:blocks.length;replaceRange(s,e,anexo4(Dt))}}
   blocks.forEach((b,i)=>{if(rep[i])out.push(...rep[i]);if(!del.has(i))out.push(b);if(ins[i])out.push(...ins[i])});
   return{blocks:out,Dt}}
-function buildInforme(tpl){const {blocks}=infBuild(tpl);return layoutDoc(blocks,tpl.imgs||{})}
+/* ================= REDACCIÓN DEL INFORME CON IA (DOCUMENTO 11 + DOCUMENTO 23) ================= */
+const IT_PA=[['ubicacion geografica','Ubicación geográfica'],['climatolog','Características climatológicas'],['resena historica','Breve reseña histórica'],['vias de acceso','Vías de acceso, distancias y tiempos'],['estructura de la poblacion','Estructura de la población por edad y sexo'],['caracteristicas educativas','Características educativas de la población (inicial, primaria, secundaria y superior)'],['actividades economicas','Principales actividades económicas productivas'],['organizaciones existentes','Organizaciones existentes'],['programas o proyectos','Programas o proyectos de desarrollo existentes'],['lideres','Líderes de la localidad'],['mapa de la sede','Mapa de la sede. Medios de comunicación'],['costumbres','Principales costumbres y valores culturales, lengua y religión'],['practicas tradicionales','Prácticas tradicionales o populares en salud'],['alimentos consumidos','Principales alimentos consumidos'],['productos agricolas','Productos agrícolas según épocas del año'],['fechas festivas','Fechas festivas']];
+const IT_SV=[['resena historica','Breve reseña histórica del establecimiento de salud'],['mision','Misión y/o objetivos a corto y mediano plazo'],['identificacion organizacional','Identificación organizacional del establecimiento. Organigrama'],['plantilla de personal','Plantilla de personal'],['manuales','Manuales y protocolos de atención'],['metas establecidas','Metas establecidas para el año en curso. Plan Local de Salud'],['destinatarios','Destinatarios de los servicios. Flujograma de la atención'],['relaciones que mantiene','Relaciones con el resto del sistema de salud (red y micro-red)'],['actores relevantes','Actores relevantes del contexto. Principales recursos'],['actores pertenecientes','Actores importantes dentro de la organización'],['produccion','Producción (últimos dos años)'],['identificacion de problemas','Identificación de problemas'],['priorizacion','Priorización de problemas'],['propuesta de soluciones','Propuesta de soluciones']];
+const IT_AC=[['preventivo','Preventivo-promocionales (actividades del servicio y del establecimiento, campañas y salidas al circuito de puestos dependientes)'],['recuperativ','Recuperativas (actividades asistenciales odontológicas y no odontológicas en el establecimiento)'],['capacitacion','Capacitación (personal técnico, promotores, padres de familia y profesores en salud bucal)'],['vigilancia','Vigilancia epidemiológica (seguimiento de eventos de los programas por etapas de vida)'],['administrativ','Administrativas y de gestión (guía de observación del servicio, oficios, hojas HIS, afiliaciones al SIS)']];
+const A1K=[['limites','Límites de la comunidad (norte, sur, este y oeste)'],['poblacion','Población total de la localidad según fuentes oficiales (INEI u otras), con año del dato'],['accesibilidad','Tabla de accesibilidad hacia el centro de referencia (Chulucanas). Una fila por medio: Camioneta, Transporte público, Acémila, A pie. Columnas: Medio de transporte | Distancia (km) | Tiempo (minutos) | Costo aproximado (soles) | Frecuencia diaria'],['educacion','Centros educativos de inicial, primaria y secundaria de la localidad (nombre, código o número si existe)'],['analfabetismo','Tasa de analfabetismo del distrito o la localidad según INEI (con año)'],['lengua','Lengua'],['religion','Religión'],['clima','Clima'],['flora','Flora y fauna: especies típicas de la zona'],['medios','Medios locales de comunicación (radio, televisión, telefonía, internet)'],['instituciones','Instituciones gubernamentales y no gubernamentales'],['esperanza','Esperanza de vida (Piura o Perú, con año y fuente)'],['medicos','Tasa de médicos por mil habitantes (Piura o Perú)'],['odontologos','Tasa de odontólogos por mil habitantes'],['enfermeras','Tasa de enfermeras por mil habitantes'],['obstetrices','Tasa de obstetras por mil habitantes'],['servicios','Servicios de salud dependientes o cercanos (micro-red)'],['morbi','Principales causas de morbilidad y mortalidad del distrito o la provincia según DIRESA/MINSA (complementan lo reportado en el censo)']];
+const INF_G=[
+  {k:'intro',t:'1. Introducción',web:0,rng:['introduccion','objetivos del internado'],keys:[['texto','Introducción del informe: qué es el Internado de Odontología Social, la sede (P.S. I-3 Paccha), el Plan Paralelo en la I.E. «Dos de Mayo» y las familias de la comunidad, cómo se hizo el diagnóstico (censo, fichas epidemiológicas, IHO-S y CAPSO), la intervención realizada y lo que contiene el informe. De 3 a 5 párrafos con las cifras principales de la app.']]},
+  {k:'apoyo',t:'3.1.1 Características socioeconómicas de la sede del Plan de Apoyo (Villa Paccha)',web:6,rng:['plan de apoyo de la sede','caracteristicas del servicio de salud'],items:IT_PA},
+  {k:'serv',t:'3.1.2 Características del servicio de salud (P.S. I-3 Paccha)',web:3,rng:['caracteristicas del servicio de salud','desarrollo de actividades del plan de apoyo'],items:IT_SV},
+  {k:'acts',t:'3.1.3 Desarrollo de actividades del Plan de Apoyo',web:0,rng:['desarrollo de actividades del plan de apoyo','plan paralelo o rural'],items:IT_AC},
+  {k:'par',t:'4. Plan Paralelo: introducción y diagnóstico situacional',web:6,rng:['plan paralelo o rural','diagnostico epidemiologico de salud oral'],items:IT_PA,intro:1},
+  {k:'epi',t:'4.3–4.5 Diagnóstico, plan y evaluación + justificación del plan',web:3,rng:null,keys:[['c','Diagnóstico epidemiológico de salud oral: resumen de los resultados (ceod, CPOD, prevalencia de caries, IHO-S y CAPSO) y remisión al Anexo 2. Dos o tres párrafos.'],['d','Planificación y desarrollo del plan de intervención: población objetivo, objetivos, actividades realizadas, fechas y remisión al Anexo 3. Dos párrafos.'],['e','Evaluación de la intervención: coberturas (realizadas/programadas × 100), variación de los indicadores entre el diagnóstico y los controles, metas logradas o no, y remisión al Anexo 4. Si aún no hay controles, decirlo. Dos párrafos.'],['just','Justificación del plan de intervención (Anexo 3): datos socioeconómicos de Paccha/Chulucanas/Piura (pobreza, acceso a servicios, educación) y datos epidemiológicos de salud oral del Perú y de la sede (prevalencia de caries nacional, CPOD) junto con los de la app. Tres o cuatro párrafos.']]},
+  {k:'anx1',t:'Anexo 1. Datos de la comunidad del Plan Paralelo',web:8,rng:['^anexo 1$','^anexo 2$'],keys:A1K},
+  {k:'ensayo',t:'5. Ensayo',web:0,rng:['ensayo y fotografia','^conclusiones$'],ctxRng:['costumbres','caracteristicas del servicio de salud'],keys:[['texto','Ensayo reflexivo (máximo 2 hojas, unas 800 palabras) sobre la experiencia del internado en Paccha a partir de las costumbres, creencias, valores culturales, tradiciones, fechas festivas y actividades económicas de la sede, y su relación con la salud oral. Tercera persona y pasado, tono reflexivo.']]},
+  {k:'concl',t:'6. Conclusiones y 7. Recomendaciones',web:0,rng:['^conclusiones$','^anexos$'],keys:[['conclusiones','Una conclusión por cada objetivo (objetivos generales y específicos de la app), en el mismo orden, con las cifras de logro o no logro (línea de base, resultado del último control y meta). Si un objetivo aún no tiene control, indicarlo. Lista con "- ".'],['recomendaciones','De 5 a 8 recomendaciones en estricta relación con los objetivos del internado y los problemas detectados (servicio de salud, I.E. «Dos de Mayo», familias, futuros internos). Lista con "- ".']]}];
+const INF_SYS=`Eres redactor técnico del informe final del Internado de Odontología Social de la Facultad de Estomatología «Roberto Beltrán» de la Universidad Peruana Cayetano Heredia (UPCH). Interno: Breyner Palomino Suárez. Sede (Plan de Apoyo): Puesto de Salud I-3 Paccha, Villa Paccha, distrito de Chulucanas, provincia de Morropón, departamento de Piura, Perú. Plan Paralelo: I.E. «Dos de Mayo» de Paccha y las familias de la comunidad. Periodo: setiembre a diciembre de 2026.
+Reglas:
+- Español formal y técnico, con ortografía y tildes correctas. Tercera persona y tiempo pasado («se realizó», «el interno coordinó»); nunca primera persona.
+- Redacta con palabras propias; no copies frases de las fuentes.
+- Los datos geográficos, demográficos, históricos, climáticos, económicos, educativos y de salud búscalos en la web, de preferencia en fuentes oficiales o confiables (INEI, MINSA, DIRESA Piura, SENAMHI, MINEDU/ESCALE, Municipalidad Provincial de Morropón, Gobierno Regional de Piura, artículos científicos), y cita cada dato. Indica el año del dato y prefiere el más reciente.
+- Si un dato no está en la web, usa el borrador del interno (información de campo) sin cita. Si tampoco está ahí, escribe [Por completar: lo que falta]. Nunca inventes nombres, cifras, fechas ni cargos.
+- Las cifras de la app (personas evaluadas, índices, porcentajes) se copian exactas, sin redondear de otra forma.
+- No nombres a pacientes ni a menores de edad.
+- Formato: texto plano. Cada parte empieza con una línea «## clave» exactamente como se pide, en el orden pedido. Párrafos separados por una línea en blanco. Para listas usa líneas que empiecen con «- ». Para tablas usa líneas con celdas separadas por « | » (la primera línea es el encabezado). Sin negritas, sin asteriscos, sin títulos extra y sin comentarios antes o después.`;
+
+/* texto de un tramo del borrador (plantilla .docx) */
+const infTx=b=>b&&b.t==='p'?norm(b.runs.map(r=>r.s).join('')).replace(/\s+/g,' ').trim():'';
+function infRange(blocks,a,b){const re=s=>new RegExp(s.replace(/^\^/,'^([0-9.]+\\s*|[a-z]\\)\\s*|[ivx]+\\.?-?\\s*)?'));
+  const head=(r,from)=>{for(let i=from;i<blocks.length;i++){const t=infTx(blocks[i]);if(t&&t.length<140&&r.test(t))return i}return -1};
+  const i=head(re(a),0);if(i<0)return null;let j=head(re(b),i+1);if(j<0)j=blocks.length;return[i,j]}
+function infPlain(blocks,rg,max){if(!rg)return'';const out=[];for(let i=rg[0];i<rg[1];i++){const b=blocks[i];
+    if(b.t==='p'){const s=b.runs.map(r=>r.s).join('').trim();if(s)out.push((b.lab?b.lab+' ':'')+s)}
+    else if(b.t==='tbl')b.rows.forEach(r=>out.push(r.cells.map(c=>c.ps.map(p=>p.runs.map(x=>x.s).join('')).join(' ').trim()).join(' | ')));
+    else if(b.t==='img')out.push('[imagen]')}
+  const s=out.join('\n');return s.length>max?s.slice(0,max)+'\n[…]':s}
+/* tablas e imágenes del borrador, asignadas al ítem en el que aparecen */
+function infMedia(blocks,rg,items){const M={};if(!rg)return M;let cur=-1;
+  for(let i=rg[0]+1;i<rg[1];i++){const b=blocks[i];
+    if(b.t==='p'){const t=infTx(b);if(t&&t.length<200&&items){const k=items.findIndex(([kw])=>t.slice(0,110).includes(kw));if(k>=0&&k>=cur)cur=k}continue}
+    if(b.t==='img'||b.t==='tbl')(M[cur]=M[cur]||[]).push(b)}
+  return M}
+
+/* resumen de datos de la app para el prompt */
+function infCtx(Dt){const L=Dt.persons,P=[];const n=L.length;const al=L.filter(p=>p.alumno).length,fa=L.filter(p=>!p.alumno&&p.fam).length;
+  P.push('Personas evaluadas (fichas epidemiológicas y/o CAPSO): '+n+' ('+al+' alumnos de la I.E. «Dos de Mayo», '+fa+' integrantes de familias censadas, '+(n-al-fa)+' pobladores de la comunidad).');
+  P.push('Sexo: '+L.filter(p=>p.sexo==='Femenino').length+' mujeres y '+L.filter(p=>p.sexo==='Masculino').length+' hombres.');
+  P.push('Edad: '+AGE6.map(([l,a,b])=>l+': '+L.filter(p=>p.edad!=null&&p.edad>=a&&p.edad<=b).length).join('; ')+'.');
+  P.push('Familias del censo poblacional: '+Dt.FAMS.length+' ('+Dt.cens.length+' integrantes registrados).');
+  VIVF.filter(f=>f.o).forEach(f=>{const c={};Dt.FAMS.forEach(x=>{const v=(x.viv||{})[f.k];if(v==null||v==='')return;const o=(f.o.find(q=>q[0]===String(v))||[0,String(v)])[1];c[o]=(c[o]||0)+1});const e=Object.entries(c);if(e.length)P.push('Censo — '+f.t.replace(/:$/,'').toLowerCase()+': '+e.map(([k,v])=>k+' '+v).join(', ')+'.')});
+  {const c={};Dt.cens.forEach(m=>{const o=(CEN.ocu.find(q=>q[0]===String(m.ocu))||[])[1];if(o&&o!=='No aplicable')c[o]=(c[o]||0)+1});const e=Object.entries(c).sort((a,b)=>b[1]-a[1]);if(e.length)P.push('Censo — ocupación de los integrantes: '+e.map(([k,v])=>k+' '+v).join(', ')+'.')}
+  {const c={};Dt.cens.forEach(m=>{const o=(CEN.instr.find(q=>q[0]===String(m.instr))||[])[1];if(o&&o!=='No aplicable')c[o]=(c[o]||0)+1});const e=Object.entries(c);if(e.length)P.push('Censo — grado de instrucción: '+e.map(([k,v])=>k+' '+v).join(', ')+'.')}
+  const fq=a=>{const m={};Dt.FAMS.forEach(f=>(f[a]||[]).forEach(x=>{const k=String(x||'').trim();if(k)m[k]=(m[k]||0)+1}));return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>k+' ('+v+')').join(', ')};
+  if(fq('enf'))P.push('Censo — enfermedades reportadas en el último año: '+fq('enf')+'.');if(fq('mue'))P.push('Censo — causas de muerte reportadas: '+fq('mue')+'.');
+  const V=Dt.V,vp=V.filter(v=>v.P),vd=V.filter(v=>v.D);const prev=V.length?V.filter(v=>(v.P?v.CPOD:0)+(v.D?v.ceod:0)>0).length/V.length:null;
+  P.push('Fichas epidemiológicas de diagnóstico: '+Dt.dx.length+'. CPOD promedio '+fx(st(vp.map(v=>v.CPOD)).m)+' (n = '+vp.length+'; C '+fx(st(vp.map(v=>v.C)).m)+', P '+fx(st(vp.map(v=>v.Pp)).m)+', O '+fx(st(vp.map(v=>v.O)).m)+'). ceod promedio '+fx(st(vd.map(v=>v.ceod)).m)+' (n = '+vd.length+'). Prevalencia de experiencia de caries: '+pc(prev)+'.');
+  ['Diagnóstico','1er control','2do control'].forEach((t,i)=>{const h=Dt.ih[i];if(h.n)P.push('IHO-S ('+t+'): n = '+h.n+', IPB promedio '+fx(h.m)+'; bueno '+pc(h.b/h.n)+', regular '+pc(h.reg/h.n)+', malo '+pc(h.mal/h.n)+'.')});
+  P.push('CAPSO aplicados: diagnóstico '+Dt.capT[0].length+', 1er control '+Dt.capT[1].length+', 2do control '+Dt.capT[2].length+'. Conocimientos correctos promedio (0 a 9) en el diagnóstico: '+fx(Dt.conM[0].m)+'. Actitud favorable en el diagnóstico: '+pc(Dt.actF[0].p)+'.');
+  P.push('Indicadores CAPSO (% favorable: diagnóstico / controles): '+Dt.items.map(x=>x.q.split('.')[0]+' '+x.txt+': '+x.v.map(v=>v.a?pc(v.p):'—').join(' / ')).join('; ')+'.');
+  P.push('Objetivos generales y específicos de la intervención (calculados de las deficiencias; deficiente < 60 % favorable, o > 40 % con IPB regular/malo; meta = línea de base + 30 puntos, tope 90 %):');
+  const T=Dt.capT,last=T[2].length?2:T[1].length?1:0,lastI=Dt.byT[2].length?2:Dt.byT[1].length?1:0;
+  infObjetivos(Dt).forEach(b=>{if(b.t==='p'){const s=(b.lab?b.lab+' ':'')+b.runs.map(r=>r.s).join('');if(!/^Línea de base/.test(s))P.push('  '+s)}});
+  Dt.OE.forEach(o=>{let r;if(o.kind==='iho'){const c=Dt.ih[lastI];r=lastI?'resultado en el último control '+pc(c.rmP)+' → '+(c.rmP!=null&&c.rmP*100<=o.meta?'meta lograda':'meta no lograda'):'sin control de IHO aún'}
+    else{const v=o.kind==='act'?Dt.actF[last]:o.it.v[last];r=last?'resultado en el CAPSO '+(last+1)+' '+pc(v.p)+' → '+(v.p!=null&&v.p*100>=o.meta?'meta lograda':'meta no lograda'):'sin CAPSO de control aún'}
+    P.push('  OE'+o.n+': línea de base '+fx(o.base,1)+'%, meta '+fx(o.meta,0)+'%, '+r+'.')});
+  const Fd=fechas(Dt);P.push('Fechas: diagnóstico '+Fd.dx+'; intervención '+Fd.int+'; 1er control '+Fd.c1+'; 2do control '+Fd.c2+'.');
+  return P.join('\n')}
+
+function infPrompt(g,tpl,Dt){const blocks=(tpl&&tpl.blocks)||[];
+  const keys=g.keys||[...(g.intro?[['intro','Introducción del Plan Paralelo: por qué se eligió la I.E. «Dos de Mayo» y la comunidad de Paccha, población objetivo y propósito. Dos párrafos.']]:[]),...g.items.map(([,t],i)=>[String(i+1),t+(g.k==='par'&&i===4?' (la app agrega la tabla de edad y sexo; comenta los datos de la app)':'')+(g.k==='par'?' de la sede del Plan Paralelo (I.E. «Dos de Mayo» y comunidad de Paccha)':g.k==='apoyo'?' de Villa Paccha':'')])];
+  let dr=g.rng?infPlain(blocks,infRange(blocks,g.rng[0],g.rng[1]),22000):'';
+  if(g.ctxRng)dr+='\n'+infPlain(blocks,infRange(blocks,g.ctxRng[0],g.ctxRng[1]),12000);
+  if(g.k==='epi'||g.k==='concl'){const r=infRange(blocks,'^anexo 3$','^anexo 5$');if(r)dr+='\n'+infPlain(blocks,r,8000)}
+  return'SECCIÓN: '+g.t+'\n\nPartes a redactar (formato oficial del informe final UPCH):\n'+keys.map(([k,t])=>'## '+k+' — '+t).join('\n')+
+    '\n\nDATOS DE LA APP (registros del interno; úsalos tal cual, sin cita):\n'+infCtx(Dt)+
+    '\n\nBORRADOR DEL INTERNO (información de campo; úsala para lo que no encuentres en la web, sin cita):\n"""\n'+(dr.trim()||'(sin borrador para esta sección)')+'\n"""\n\nFecha de hoy: '+toDMY(today())+'. Responde solo con las partes pedidas, cada una iniciando con su línea «## clave».'}
+
+async function aiText(prompt,web){if(!SCAN_URL)throw new Error('Falta configurar el escáner (Worker).');if(!navigator.onLine)throw new Error('Sin conexión a internet.');if(!auth.currentUser)throw new Error('Inicia sesión.');
+  const tok=await auth.currentUser.getIdToken();const ac=new AbortController(),to=setTimeout(()=>ac.abort(),300000);
+  let r;try{r=await fetch(SCAN_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({mode:'texto',system:INF_SYS,prompt,web:web||0}),signal:ac.signal})}
+  catch(e){throw new Error(e.name==='AbortError'?'La IA tardó demasiado; intenta de nuevo.':'No se pudo conectar con la IA.')}finally{clearTimeout(to)}
+  const out=await r.json().catch(()=>({}));if(!r.ok||!out.ok)throw new Error(out.error||('Error '+r.status));
+  if(!Array.isArray(out.partes))throw new Error('El Worker aún no tiene el modo de redacción. Actualiza el Worker.');return out}
+/* partes con citas → texto con [n] (n local a la sección) */
+function aiJoin(out){return out.partes.map(p=>p.c&&p.c.length?p.t.replace(/([.;:,]?)(\s*)$/,(m,pu,sp)=>' '+p.c.map(i=>'['+(i+1)+']').join('')+pu+sp):p.t).join('').replace(/^[\s\S]*?(?=^##\s)/m,'').trim()}
+function aiSplit(txt){const o={};let k=null;String(txt||'').split('\n').forEach(l=>{const m=l.match(/^##\s*([\wáéíóú]+)/i);if(m){k=m[1].toLowerCase();o[k]='';return}if(k)o[k]+=l+'\n'});Object.keys(o).forEach(k=>o[k]=o[k].trim());return o}
+
+/* ---- guardado (Firestore informe/sec_*) ---- */
+let INF_SEC=null;
+async function infLoadSecs(force){if(INF_SEC&&!force)return INF_SEC;if(!db)return INF_SEC||{};
+  const docs=await new Promise((res,rej)=>{let un=null;un=db.collection('informe').onSnapshot(s=>{const o={};s.docs.forEach(d=>{if(d.id.startsWith('sec_'))o[d.id.slice(4)]=d.data()});res(o);setTimeout(()=>un&&un(),0)},e=>rej(e))});
+  INF_SEC=docs;return INF_SEC}
+async function infSaveSec(k,o){INF_SEC=INF_SEC||{};INF_SEC[k]=o;await db.collection('informe').doc('sec_'+k).set(o)}
+
+/* ---- UI ---- */
+let infBusy=false;
+function infSecRender(){const box=$('#infSecs');if(!box)return;const S=INF_SEC||{};
+  box.innerHTML=INF_G.map(g=>{const s=S[g.k];const pend=s?(s.txt.match(/\[Por completar/gi)||[]).length:0;
+    return'<div class="infs" data-k="'+g.k+'" style="border-top:1px solid var(--line,#e3e6e8);padding:8px 0"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:200px;font-size:13.5px">'+esc(g.t)+'</b>'+
+      '<span class="muted" style="font-size:12px">'+(s?(s.ed?'✎ editado':'✓ redactado')+' · '+toDMY(s.fecha||today())+(s.fuentes&&s.fuentes.length?' · '+s.fuentes.length+' fuente(s)':'')+(pend?' · <span style="color:#b45309">'+pend+' por completar</span>':''):'sin redactar (se usa tu borrador)')+'</span>'+
+      '<button class="btn" data-a="ai"'+(infBusy?' disabled':'')+'>'+(s?'Volver a redactar':'Redactar con IA')+(g.web?' 🌐':'')+'</button>'+(s?'<button class="btn" data-a="ed">Ver / editar</button>':'')+'</div>'+
+      '<div class="infed hide" style="margin-top:6px"><textarea style="width:100%;min-height:260px;font-size:13px;line-height:1.4"></textarea>'+
+      '<div class="muted" style="font-size:12px;margin:4px 0">Las líneas «## …» separan las partes; [1], [2]… son citas a las fuentes de abajo.</div><div class="infsrc" style="font-size:12px"></div>'+
+      '<div class="row" style="gap:8px;margin-top:6px"><button class="btn pri" data-a="sv">Guardar cambios</button><button class="btn" data-a="cx">Cerrar</button></div></div></div>'}).join('')}
+async function infRun(keys){if(infBusy)return;if(!db){infMsg('Inicia sesión para redactar.');return}
+  infBusy=true;infSecRender();let ok=0;const errs=[];
+  try{const T=await infLoadTpl();const Dt=infData();await infLoadSecs();
+    for(const k of keys){const g=INF_G.find(x=>x.k===k);infMsg('Redactando «'+esc(g.t)+'»'+(g.web?' (con búsqueda web)':'')+'… ('+(ok+errs.length+1)+' de '+keys.length+'). Puede tardar 1 a 2 minutos.',true);
+      try{const out=await aiText(infPrompt(g,T,Dt),g.web);const txt=aiJoin(out);if(!/^##\s/m.test(txt))throw new Error('respuesta sin el formato esperado');
+        await infSaveSec(k,{txt,fuentes:out.fuentes||[],fecha:today(),ts:Date.now(),ed:false,uso:out.uso||null});ok++;infSecRender()}
+      catch(e){errs.push(g.t+': '+(e&&e.message||'error'));if(/Worker|configurar|sesión|conexión|consola/i.test(e&&e.message||''))break}}}
+  finally{infBusy=false;infSecRender()}
+  infMsg(errs.length?(ok?ok+' sección(es) redactada(s). ':'')+'No se pudo: '+errs.map(esc).join(' · '):ok+' sección(es) redactada(s). Revísalas en «Ver / editar» y luego genera el informe.',!errs.length)}
+function infSecWire(){const box=$('#infSecs');if(!box||box._w)return;box._w=1;
+  box.addEventListener('click',async e=>{const bt=e.target.closest('button');if(!bt)return;const row=bt.closest('.infs');const k=row.dataset.k;const a=bt.dataset.a;const ed=row.querySelector('.infed');
+    if(a==='ai'){const s=(INF_SEC||{})[k];if(s&&s.ed&&!confirm('Esta sección tiene cambios tuyos. ¿Reemplazarla con una nueva redacción?'))return;infRun([k])}
+    else if(a==='ed'){const s=(INF_SEC||{})[k];if(!s)return;ed.classList.remove('hide');ed.querySelector('textarea').value=s.txt;
+      ed.querySelector('.infsrc').innerHTML=(s.fuentes||[]).map((f,i)=>'['+(i+1)+'] <a href="'+esc(f.url)+'" target="_blank" rel="noopener">'+esc(f.title||f.url)+'</a>').join('<br>')}
+    else if(a==='cx')ed.classList.add('hide');
+    else if(a==='sv'){const s=(INF_SEC||{})[k];const txt=ed.querySelector('textarea').value;try{await infSaveSec(k,Object.assign({},s,{txt,ed:true,fecha:today(),ts:Date.now()}));ed.classList.add('hide');infSecRender();infMsg('Cambios guardados.',true)}catch(err){infMsg('No se pudo guardar: '+esc(err&&err.message||'error'))}}});
+  $('#infAll').onclick=()=>{const S=INF_SEC||{};const pend=INF_G.filter(g=>!S[g.k]).map(g=>g.k);const keys=pend.length?pend:INF_G.filter(g=>!S[g.k].ed).map(g=>g.k);
+    if(!keys.length){infMsg('Todas las secciones están redactadas y editadas por ti. Usa «Volver a redactar» en la que quieras rehacer.',true);return}
+    if(!pend.length&&!confirm('Todas las secciones ya están redactadas. ¿Volver a redactar las que no editaste ('+keys.length+')?'))return;infRun(keys)}}
+async function infSecInit(){infSecWire();try{await infLoadSecs(true)}catch(e){}infSecRender()}
+
+/* ---- construir el informe según el DOCUMENTO 11 ---- */
+const fte=s=>iP('Fuente: '+s,{sz:8.5,i:1,al:'left',after:8});
+const FTE_APP='registros del censo, fichas epidemiológicas y CAPSO del Internado de Odontología Social, sede Paccha, 2026. Elaboración propia.';
+function withFte(arr,s){const o=[];arr.forEach((b,i)=>{o.push(b);if(b.t==='tbl'){const n=arr[i+1];const nt=n&&n.t==='p'?n.runs.map(r=>r.s).join(''):'';if(!/fuente/i.test(nt))o.push(fte(s))}});return o}
+function infBuild2(tpl,SEC){
+  SEC=SEC||{};const Dt=infData();const TB=tpl.blocks||[];const B=[];const SRC=[];const gnum=url=>{let i=SRC.findIndex(f=>f.url===url);if(i<0){SRC.push({url,title:url});i=SRC.length-1}return i+1};
+  const H1=s=>iH(s,{sz:13,before:12}),H2=s=>iH(s,{sz:12,before:8}),H3=s=>iH(s,{sz:11,before:6,after:4});
+  const sec=k=>{const s=SEC[k];if(!s)return null;const parts=aiSplit(s.txt);const F=s.fuentes||[];
+    const ren=t=>t.replace(/\[(\d+)\]/g,(m,n)=>{const f=F[+n-1];if(!f)return m;const g=gnum(f.url);SRC[g-1].title=f.title||f.url;return'['+g+']'});
+    Object.keys(parts).forEach(x=>parts[x]=ren(parts[x]));return parts};
+  const paras=t=>{const o=[];if(!t)return o;const L=String(t).replace(/\*\*/g,'').split(/\n\s*\n/);
+    L.forEach(chunk=>{const lines=chunk.split('\n').map(x=>x.trim()).filter(Boolean);let tb=[];
+      const flush=()=>{if(!tb.length)return;const rows=tb.map(l=>l.replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));const w=rows[0].length;const body=rows.slice(1).filter(r=>!r.every(c=>/^:?-{2,}:?$/.test(c)));
+        o.push(iT([rows[0]],body.map(r=>{const x=r.slice(0,w);while(x.length<w)x.push('');return x}),Array(w).fill(Math.floor(450/w)),{leftFirst:1}));tb=[]};
+      let buf=[];const fp=()=>{if(buf.length){o.push(iP(buf.join(' ')));buf=[]}};
+      lines.forEach(l=>{if(/\s\|\s/.test(l)||/^\|.*\|$/.test(l)){fp();tb.push(l);return}flush();
+        const m=l.match(/^[-•]\s+(.*)/);if(m){fp();o.push(iL(m[1]));return}const n=l.match(/^(\d+)[.)]\s+(.*)/);if(n){fp();o.push(iL(n[2],n[1]+'.'));return}buf.push(l)});
+      fp();flush()});return o};
+  const media=(m,i,fs)=>(m[i]||[]).flatMap(b=>b.t==='tbl'?[b,fte(fs||'información del establecimiento de salud y trabajo de campo del interno, 2026.')]:[b]);
+  const rgOf=g=>g.rng?infRange(TB,g.rng[0],g.rng[1]):null;
+  const draft=(g,skipHead)=>{const r=rgOf(g);if(!r)return[];return TB.slice(r[0]+(skipHead?1:0),r[1])};
+  const G=k=>INF_G.find(g=>g.k===k);
+  /* carátula: todo lo que está antes de la introducción */
+  const ri=infRange(TB,'^introduccion','objetivos del internado');if(ri&&ri[0]>0){B.push(...TB.slice(0,ri[0]));B.push({t:'pb'})}
+  /* 1. Introducción */
+  {const s=sec('intro');B.push(H1('1. INTRODUCCIÓN'));if(s)B.push(...paras(s.texto));else B.push(...draft(G('intro'),1))}
+  /* 2. Objetivos */
+  B.push(H1('2. OBJETIVOS DEL INTERNADO'));B.push(...infObjetivos(Dt));
+  /* 3. Plan de Apoyo */
+  B.push(H1('3. PLAN DE APOYO DE LA SEDE'));
+  const items=(k,num,list,extra)=>{const g=G(k);const s=sec(k);const M=infMedia(TB,rgOf(g),list);
+    if(!s){const d=draft(g,1);B.push(...d);return}
+    list.forEach(([,t],i)=>{B.push(H3(num+(i+1)+' '+t+'.'));B.push(...paras(s[String(i+1)]));if(extra&&extra[i])B.push(...extra[i]);B.push(...media(M,i))});
+    if(M[-1])B.push(...media(M,-1))};
+  B.push(H2('3.1.1 Características socioeconómicas de la sede del Plan de Apoyo (Villa Paccha)'));items('apoyo','3.1.1.',IT_PA);
+  B.push(H2('3.1.2 Características del servicio de salud'));items('serv','3.1.2.',IT_SV);
+  {B.push(H2('3.1.3 Desarrollo de actividades del Plan de Apoyo'));const g=G('acts'),s=sec('acts');
+    if(!s)B.push(...draft(g,1));else{const M=infMedia(TB,rgOf(g),IT_AC);if(infRange(TB,'^anexo 5$','^zzzz$'))Object.keys(M).forEach(x=>M[x]=M[x].filter(b=>b.t!=='tbl'));IT_AC.forEach(([,t],i)=>{B.push(H3(String.fromCharCode(97+i)+') '+t.split(' (')[0]+'.'));B.push(...paras(s[String(i+1)]));B.push(...media(M,i))});if(M[-1])B.push(...media(M,-1));B.push(iP('El resumen mensual de actividades se presenta en el Anexo 5.',{i:1}))}}
+  /* 4. Plan Paralelo */
+  B.push(H1('4. PLAN PARALELO O RURAL'));
+  {const L=Dt.persons.map(p=>({edad:p.edad,sx:p.sexo}));const s=sec('par');
+    const pob=[pobTabla(L,AGE6.filter(g=>g[1]>0||L.some(p=>p.edad===0)),'sx'),fte(FTE_APP),propTxt(L,'sx','Respecto a la estructura por sexo de la población del Plan Paralelo,')];
+    if(!s){const d=draft(G('par'),1);B.push(...d)}
+    else{B.push(H2('4.1 Introducción'));B.push(...paras(s.intro));B.push(H2('4.2 Diagnóstico situacional'));
+      const M=infMedia(TB,rgOf(G('par')),IT_PA);IT_PA.forEach(([,t],i)=>{B.push(H3('4.2.'+(i+1)+' '+t+' de la sede del Plan Paralelo.'));B.push(...paras(s[String(i+1)]));if(i===4)B.push(...pob);B.push(...(i===4?media(M,i).filter(b=>b.t==='img'):media(M,i)))});if(M[-1])B.push(...media(M,-1))}
+    const e=sec('epi')||{};
+    B.push(H2('4.3 Diagnóstico epidemiológico de salud oral (ver Anexo 2)'));B.push(...(e.c?paras(e.c):[iP('Los resultados del diagnóstico epidemiológico se presentan en el Anexo 2.')]));
+    B.push(H2('4.4 Planificación y desarrollo del plan de intervención (ver Anexo 3)'));B.push(...(e.d?paras(e.d):[iP('El plan de intervención se presenta en el Anexo 3.')]));
+    B.push(H2('4.5 Evaluación de la intervención (ver Anexo 4)'));B.push(...(e.e?paras(e.e):[iP('La evaluación de la intervención se presenta en el Anexo 4.')]))}
+  /* 5. Ensayo y fotografía */
+  {B.push(H1('5. ENSAYO Y FOTOGRAFÍA'));const s=sec('ensayo');const r=rgOf(G('ensayo'));const imgs=r?TB.slice(r[0],r[1]).filter(b=>b.t==='img'):[];
+    B.push(H2('A. Ensayo'));if(s)B.push(...paras(s.texto));else B.push(iP('[Por completar: ensayo del interno.]',{i:1}));
+    B.push(H2('B. Fotografía'));if(imgs.length)B.push(...imgs);else B.push(iP('Las fotografías de la experiencia se adjuntan en la sección de anexos.',{i:1}))}
+  /* 6–7 */
+  {const s=sec('concl');B.push(H1('6. CONCLUSIONES'));if(s)B.push(...paras(s.conclusiones));else B.push(iP('[Por completar: conclusiones (una por objetivo).]',{i:1}));
+    B.push(H1('7. RECOMENDACIONES'));if(s)B.push(...paras(s.recomendaciones));else B.push(iP('[Por completar: recomendaciones.]',{i:1}))}
+  /* Anexo 1 (se arma antes que la bibliografía para numerar sus citas) */
+  const AX=[];{const A1=anexo1(Dt);const s=sec('anx1')||{};const r=infRange(TB,'^anexo 1$','^anexo 2$');let im=r?TB.slice(r[0],r[1]).filter(b=>b.t==='img'):[];if(!im.length){const Mp=infMedia(TB,rgOf(G('par')),IT_PA),Ma=infMedia(TB,rgOf(G('apoyo')),IT_PA);im=[...(Mp[10]||[]),...(Mp[0]||[]),...(Ma[10]||[]),...(Ma[0]||[])].filter(b=>b.t==='img').slice(0,1)}
+    const T=(t,body)=>{AX.push(H3(t));AX.push(...body)};const P_=k=>s[k]?paras(s[k]):[iP('[Por completar]',{i:1})];
+    AX.push({t:'pb'},iH('ANEXO 1',{al:'center',sz:13}),iH('DATOS DE LA COMUNIDAD DEL PLAN PARALELO',{al:'center',sz:11.5}));
+    T('MAPA DE LA COMUNIDAD SELECCIONADA',im.length?[...im,fte('elaboración del interno / Google Maps, 2026.')]:[iP('[Por completar: mapa.]',{i:1})]);
+    T('LÍMITES',P_('limites'));T('POBLACIÓN TOTAL',[...(s.poblacion?paras(s.poblacion):[]),...A1.total]);
+    T('ACCESIBILIDAD',withFte(P_('accesibilidad'),'trabajo de campo del interno y fuentes citadas, 2026.'));
+    T('EDUCACIÓN',P_('educacion'));T('TASA DE ANALFABETISMO',[...(s.analfabetismo?paras(s.analfabetismo):[]),iP('En la población censada: ',{b:1,al:'left',after:2}),...A1.analf]);
+    T('LENGUA',P_('lengua'));T('RELIGIÓN',P_('religion'));T('CLIMA',P_('clima'));T('FLORA Y FAUNA',P_('flora'));T('MEDIOS LOCALES DE COMUNICACIÓN',P_('medios'));T('INSTITUCIONES GUBERNAMENTALES Y NO GUBERNAMENTALES',P_('instituciones'));
+    AX.push(iP('DATOS DE LA POBLACIÓN: obtenidos a partir del censo de habitantes y de las personas evaluadas.',{b:1,al:'left',before:8}));
+    T('PROPORCIÓN DE HOMBRES/MUJERES',A1.prop);T('DISTRIBUCIÓN POR EDAD Y SEXO',[...A1.tabla,fte(FTE_APP)]);
+    AX.push(iP('DATOS DE SALUD:',{b:1,al:'left',before:8}));
+    T('ESPERANZA DE VIDA',P_('esperanza'));T('TASA DE MÉDICOS POR MIL HABITANTES',P_('medicos'));T('TASA DE ODONTÓLOGOS POR MIL HABITANTES',P_('odontologos'));T('TASA DE ENFERMERAS POR MIL HABITANTES',P_('enfermeras'));T('TASA DE OBSTETRICES POR MIL HABITANTES',P_('obstetrices'));T('SERVICIOS DE SALUD DEPENDIENTES',P_('servicios'));
+    T('PRINCIPALES CAUSAS DE MORBI-MORTALIDAD',[...(s.morbi?paras(s.morbi):[]),...A1.morbi,iP('Fuente: censo de familias de la sede, 2026; y fuentes citadas.',{sz:8.5,i:1,al:'left'})])}
+  {const A2=anexo2(Dt);AX.push({t:'pb'},iH('ANEXO 2',{al:'center',sz:13}),iH('DIAGNÓSTICO EPIDEMIOLÓGICO DE SALUD ORAL — PLAN PARALELO',{al:'center',sz:11.5}));
+    AX.push(H3('I. REPORTE DE ÍNDICE ceod EN LA POBLACIÓN'),...withFte(A2.ceod,FTE_APP),H3('II. REPORTE DE ÍNDICE CPOD EN LA POBLACIÓN'),...withFte(A2.cpod,FTE_APP),
+      H3('III. REPORTE DE LA VARIACIÓN DEL ÍNDICE DE HIGIENE ORAL EN LA POBLACIÓN'),...withFte(A2.iho,FTE_APP),H3('IV. CONOCIMIENTOS, CONDUCTAS Y ACTITUDES DE LA POBLACIÓN OBJETIVO EN SALUD ORAL'),...withFte(A2.capso,FTE_APP))}
+  {const e=sec('epi')||{};let A3=anexo3(Dt);if(e.just){const i=A3.findIndex(b=>b.t==='p'&&/^2\. Objetivos/.test(b.runs.map(r=>r.s).join('')));if(i>1)A3=[A3[0],...paras(e.just),...A3.slice(i)]}
+    AX.push({t:'pb'},iH('ANEXO 3',{al:'center',sz:13}),iH('PLAN DE INTERVENCIÓN',{al:'center',sz:11.5}),...withFte(A3,'elaboración propia a partir del diagnóstico, 2026.'));
+    AX.push({t:'pb'},iH('ANEXO 4',{al:'center',sz:13}),iH('EVALUACIÓN DE LA INTERVENCIÓN',{al:'center',sz:11.5}),...withFte(anexo4(Dt),FTE_APP))}
+  {const r=infRange(TB,'^anexo 5$','^zzzz$');if(r)AX.push({t:'pb'},...TB.slice(r[0],r[1]))}
+  /* Bibliografía */
+  if(SRC.length){B.push(H1('BIBLIOGRAFÍA'));SRC.forEach((f,i)=>B.push(iL(f.title.replace(/\s+/g,' ').trim()+'. Disponible en: '+f.url+' (consultado en '+(new Date().getMonth()===10?'noviembre':'diciembre')+' de 2026).','['+(i+1)+']',{sz:10,indL:28,indF:-24})))}
+  /* 8. Anexos */
+  B.push(H1('8. ANEXOS'));B.push(iP('Se incluyen en esta sección:',{al:'left'}));
+  ['Copia de la constancia de finalización emitida por el jefe del establecimiento asignado.','Fotografías resaltantes de la experiencia.','Recortes de periódicos locales que resaltan las actividades de los internos.','Fotocopia de papeletas de salida.','Constancias y agradecimientos de instituciones, centros educativos, comunidades u otras organizaciones a las que se brindó atención.','Ficha de verificación de visitas al paralelo.'].forEach((t,i)=>B.push(iL(t,String.fromCharCode(97+i)+')')));
+  B.push(iL('Anexos 1 al 5 del Plan Paralelo (a continuación).','g)'));
+  B.push(...AX);
+  return{blocks:B,Dt,SRC}}
+
+function buildInforme(tpl){const {blocks}=infBuild2(tpl,tpl._sec);return layoutDoc(blocks,tpl.imgs||{})}
 
 /* --- guardar / leer la plantilla en Firebase (privado) --- */
 let INF_TPL=null;
@@ -2156,10 +2370,11 @@ $('#infFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!db){
   try{if(typeof DecompressionStream==='undefined')throw new Error('Este navegador no puede leer .docx; actualiza iOS/Safari');
     const P=await parseDocx(await f.arrayBuffer());await infSaveTpl(P,f.name);infMsg('Plantilla guardada: '+esc(f.name)+' ('+P.blocks.length+' bloques, '+Object.keys(P.imgs).length+' imágenes). Ya puedes generar el informe en cualquier equipo.',true);infInfo()}
   catch(err){infMsg('No se pudo leer la plantilla: '+esc(err&&err.message||'error'))}};
+$('#infRed').addEventListener('toggle',e=>{if(e.target.open)infSecInit()});
 async function infInfo(){try{const T=await infLoadTpl();$('#infTplInfo').textContent=T?'Plantilla: '+(T.meta.archivo||'informe')+' · cargada el '+toDMY(T.meta.fecha):'Aún no has cargado la plantilla del informe (.docx).'}catch(e){}}
 $('#bInf').onclick=async()=>{infMsg('Preparando el informe…',true);
-  try{const T=await infLoadTpl();if(!T){infMsg('Primero carga la plantilla del informe con «Cargar plantilla (.docx)».');return}
-    openPDF({nombre:'Informe final',fecha:today(),_tpl:T},'informe');infMsg('')}
+  try{const T=(await infLoadTpl())||{blocks:[],imgs:{}};let S={};try{S=await infLoadSecs(true)}catch(e){S=INF_SEC||{}}
+    openPDF({nombre:'Informe final',fecha:today(),_tpl:Object.assign({},T,{_sec:S})},'informe');infMsg(T.blocks.length?'':'Se generó sin tu borrador (.docx): la carátula, las imágenes y el Anexo 5 salen de él.',true)}
   catch(err){infMsg('No se pudo generar el informe: '+esc(err&&err.message||'error'))}};
 
 /* ---- pendientes: personas del padrón sin odontograma y/o sin CAPSO ---- */
