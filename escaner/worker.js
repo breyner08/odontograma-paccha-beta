@@ -134,7 +134,7 @@ async function texto(body, env, origin) {
     out = await r.json().catch(() => ({}));
     if (!r.ok) {
       const msg = (out.error && out.error.message) || ("Error " + r.status);
-      return json({ error: /web.?search/i.test(msg) ? "La búsqueda web no está activada en la consola de Anthropic." : r.status === 429 ? "Demasiadas solicitudes; espera un momento." : msg }, 502, origin);
+      return json({ error: r.status === 429 ? "Demasiadas solicitudes; espera un momento." : r.status === 401 ? "La clave de Anthropic no es válida." : /credit/i.test(msg) ? "No hay saldo en la cuenta de Anthropic." : msg }, 502, origin);
     }
     uso = out.usage || uso;
     if (out.stop_reason !== "pause_turn") break;
