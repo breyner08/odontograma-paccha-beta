@@ -407,7 +407,9 @@ function calc(rec){
 }
 function ihoCalc(arr){const v=arr.filter(x=>typeof x==='number');if(!v.length)return null;return v.reduce((a,b)=>a+b,0)/v.length}
 function ihoClass(x,full){if(x==null)return'';if(full)return x<=1.2?'Bueno':x<=3.0?'Regular':'Malo';return x<=0.6?'Bueno':x<=1.8?'Regular':'Malo'}
-function ihoInfo(rec){if(rec.ihoNA)return{na:true,ipb:null,ipc:null,iho:null,cls:'No aplica (edéntulo)',full:false};const ipb=ihoCalc(rec.iho||[]),ipc=ihoCalc(rec.ipc||[]);if(ipb==null)return{ipb:null,ipc,iho:null,cls:''};const full=ipc!=null;const iho=full?ipb+ipc:ipb;return{ipb,ipc,iho,full,cls:ihoClass(iho,full)}}
+/* En los controles la placa calcificada se considera 0: se hizo profilaxis y destartraje en el establecimiento */
+const ipcOf=rec=>{const a=rec.ipc||[];if(rec.tipo&&rec.tipo!=='Diagnóstico'&&!a.some(x=>typeof x==='number'))return(rec.iho||[]).map(x=>typeof x==='number'?0:x);return a};
+function ihoInfo(rec){if(rec.ihoNA)return{na:true,ipb:null,ipc:null,iho:null,cls:'No aplica (edéntulo)',full:false};const ipb=ihoCalc(rec.iho||[]),ipc=ihoCalc(ipcOf(rec));if(ipb==null)return{ipb:null,ipc,iho:null,cls:''};const full=ipc!=null;const iho=full?ipb+ipc:ipb;return{ipb,ipc,iho,full,cls:ihoClass(iho,full)}}
 function sextIndex(rec,i){return rec.dent==='D'?SEXT[i][1]:SEXT[i][0]}
 function sextTooth(rec,i){return SEXT[i].find(n=>visible(rec.dent,n)&&rec.pos[n]&&!ABS(rec.pos[n])&&!['4','5','9'].includes(rec.pos[n].m))||null}
 function ihoOf(rec){return ihoInfo(rec).iho}
@@ -1320,7 +1322,7 @@ function renderRes(){
   let e1=0,e2=200;if(ev==='x'){const a=parseInt($('#rE1').value,10),b=parseInt($('#rE2').value,10);if(!isNaN(a))e1=a;if(!isNaN(b))e2=b}else if(ev){[e1,e2]=ev.split('-').map(Number)}
   const ageLab=!ev?'':ev==='x'?((isNaN(parseInt($('#rE1').value,10))&&isNaN(parseInt($('#rE2').value,10)))?'':' · edad '+e1+'–'+(e2>=200?'más':e2)):' · '+$('#rEdad').selectedOptions[0].textContent.toLowerCase();
   const fcol=r=>{if(!ev)return true;const a=parseInt(r.edad,10);return !isNaN(a)&&a>=e1&&a<=e2};
-  const metric='ipb';const SP=comp!=='D',SD=comp!=='P';
+  const metric='ihos';const SP=comp!=='D',SD=comp!=='P';
   const R=allRecords().filter(fcol).map(r=>fixPos(JSON.parse(JSON.stringify(r))));
   const C=allCapso().filter(fcol);
   const M=[];// {title, note, head:[[...]], rows:[[...]], tot?:bool, chart?}
@@ -1384,7 +1386,7 @@ function renderRes(){
   {const head=[['Condición',...T_IHO.flatMap(t=>[t.replace(' (solo IHO)','')+' n','%'])]];const rows=[];
    ['Bueno','Regular','Malo'].forEach(c=>{const row=[c];byT.forEach(s=>{const vals=s.map(ihoVal).filter(x=>x!=null);const n=vals.filter(x=>ihoCls(x)===c).length;row.push(n,vals.length?n/vals.length:null)});rows.push(row)});
    const tr=['Total'];byT.forEach(s=>{const n=s.map(ihoVal).filter(x=>x!=null).length;tr.push(n,n?1:null)});rows.push(tr);
-   M.push({title:'Condición de higiene oral ('+ML+') por toma',note:metric==='ipb'?'Escala de placa (0–3): bueno 0–0,6 · regular 0,7–1,8 · malo 1,9–3.':'Escala IHO-S (0–6): bueno 0–1,2 · regular 1,3–3,0 · malo 3,1–6,0.',head,rows,tot:true,pct:[2,4,6]})}
+   M.push({title:'Condición de higiene oral ('+ML+') por toma',note:metric==='ipb'?'Escala de placa (0–3): bueno 0–0,6 · regular 0,7–1,8 · malo 1,9–3.':'IHO-S = placa blanda (IPB) + placa calcificada (IPC), escala 0–6: bueno 0–1,2 · regular 1,3–3,0 · malo 3,1–6,0. En los controles la placa calcificada se registró como 0 (profilaxis y destartraje en el establecimiento).',head,rows,tot:true,pct:[2,4,6]})}
   // pareado IHO
   const idx={};R.forEach(r=>{const k=pkey(r);(idx[k]=idx[k]||{})[r.tipo]=r;if(!idx[k].nombre)idx[k].nombre=r.nombre;idx[k].grado=r.grado});
   const pares=Object.values(idx).filter(p=>p['Diagnóstico']);
@@ -1941,9 +1943,9 @@ function infData(){
   const R=allRecords().map(r=>fixPos(JSON.parse(JSON.stringify(r))));const C=allCapso();const FAMS=allFam();
   const dx=R.filter(r=>r.tipo==='Diagnóstico');
   const V=dx.map(r=>{const k=calc(r),p=k.p,d=k.d;return{r,edad:+r.edad,sexo:r.sexo,P:r.dent!=='D',D:r.dent!=='P',C:p.C,Pp:p.P,O:p.O,CPOD:p.C+p.P+p.O,c:d.C,e:d.P,o:d.O,ceod:d.C+d.P+d.O}});
-  const ipbOf=r=>{const I=ihoInfo(r);return I.na?null:I.ipb};
+  const ipbOf=r=>{const I=ihoInfo(r);return I.na||!I.full?null:I.iho};/* IHO-S total (IPB + IPC) */
   const byT=T_IHO.map(t=>R.filter(r=>r.tipo===t));
-  const ihoCls=set=>{const v=set.map(ipbOf).filter(x=>x!=null);const rm=v.filter(x=>x>0.6).length;return{n:v.length,m:st(v).m,b:v.filter(x=>x<=0.6).length,reg:v.filter(x=>x>0.6&&x<=1.8).length,mal:v.filter(x=>x>1.8).length,rmP:v.length?rm/v.length:null}};
+  const ihoCls=set=>{const v=set.map(ipbOf).filter(x=>x!=null);const rm=v.filter(x=>x>1.2).length;return{n:v.length,m:st(v).m,b:v.filter(x=>x<=1.2).length,reg:v.filter(x=>x>1.2&&x<=3).length,mal:v.filter(x=>x>3).length,rmP:v.length?rm/v.length:null}};
   const capT=CAP_TOMAS.map(t=>C.filter(r=>r.toma===t));
   /* indicadores CAPSO (proporción favorable) */
   const IND=[
@@ -1976,7 +1978,7 @@ function infData(){
   const TH=0.6;const OE=[];
   items.filter(it=>it.v[0].p!=null&&it.v[0].p<TH).forEach(it=>{const b=it.v[0].p*100;OE.push({kind:'capso',k:it.k,dom:it.dom,base:b,meta:Math.min(90,ceil5(b+30)),txt:it.txt,it})});
   const actDef=actF[0].p!=null&&actF[0].p<TH;if(actDef){const b=actF[0].p*100;OE.push({kind:'act',dom:'act',base:b,meta:Math.min(90,ceil5(b+30)),txt:'presenta una actitud favorable hacia el cuidado de la salud oral (puntaje de 18,7 a 24)'})}
-  const ihoDef=ih[0].rmP!=null&&ih[0].rmP>0.4;if(ihoDef){const b=ih[0].rmP*100;OE.push({kind:'iho',dom:'iho',base:b,meta:Math.max(10,floor5(b-30)),txt:'con índice de placa blanda (IPB) regular o malo'})}
+  const ihoDef=ih[0].rmP!=null&&ih[0].rmP>0.4;if(ihoDef){const b=ih[0].rmP*100;OE.push({kind:'iho',dom:'iho',base:b,meta:Math.max(10,floor5(b-30)),txt:'con índice de higiene oral simplificado (IHO-S) regular o malo'})}
   const domOrd={con:0,pra:1,act:2,iho:3};OE.sort((a,b)=>domOrd[a.dom]-domOrd[b.dom]||a.base-b.base);
   OE.forEach((o,i)=>o.n=i+1);
   /* persona censada = toda persona evaluada (odontograma y/o CAPSO), sea alumno, integrante de familia o poblador: mismo trato */
@@ -1997,13 +1999,13 @@ function infObjetivos(Dt){
   B.push(iH('Objetivos generales',{sz:11.5}));
   let g=0;
   if(con.length)B.push(iL('Mejorar el nivel de conocimientos sobre salud oral en '+POB+', con énfasis en los aspectos deficientes identificados en el CAPSO de diagnóstico ('+temas(con)+').',(++g)+'.'));
-  if(pra.length||iho.length)B.push(iL('Mejorar las prácticas de higiene oral y reducir la acumulación de placa bacteriana en '+POB+(iho.length?', disminuyendo la proporción de personas con índice de placa blanda (IPB) regular o malo':'')+'.',(++g)+'.'));
+  if(pra.length||iho.length)B.push(iL('Mejorar las prácticas de higiene oral y reducir la acumulación de placa bacteriana en '+POB+(iho.length?', disminuyendo la proporción de personas con índice de higiene oral simplificado (IHO-S) regular o malo':'')+'.',(++g)+'.'));
   if(act.length)B.push(iL('Promover actitudes favorables hacia el cuidado de la salud oral en '+POB+'.',(++g)+'.'));
   if(!g)B.push(iP('Con los datos registrados no se identificaron aspectos deficientes (todos los indicadores superan el 60 % de respuestas favorables).',{i:1}));
   B.push(iH('Objetivos específicos',{sz:11.5}));
-  d.forEach(o=>B.push(iL(o.kind==='iho'?'Reducir el porcentaje de la población '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'% o menos (IPB promedio en el diagnóstico: '+fx(Dt.ih[0].m)+').'
+  d.forEach(o=>B.push(iL(o.kind==='iho'?'Reducir el porcentaje de la población '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'% o menos (IHO-S promedio en el diagnóstico: '+fx(Dt.ih[0].m)+').'
     :'Incrementar el porcentaje de la población que '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'% o más.',(o.n)+'.')));
-  B.push(iP('Línea de base: CAPSO de diagnóstico (n = '+Dt.capT[0].length+') y fichas epidemiológicas de diagnóstico (n = '+Dt.dx.length+'). Se consideró deficiente todo indicador con menos del 60 % de respuestas favorables (o más del 40 % con IPB regular/malo); la meta propuesta es una mejora de 30 puntos porcentuales (tope 90 %).',{sz:9,i:1,before:4}));
+  B.push(iP('Línea de base: CAPSO de diagnóstico (n = '+Dt.capT[0].length+') y fichas epidemiológicas de diagnóstico (n = '+Dt.dx.length+'). Se consideró deficiente todo indicador con menos del 60 % de respuestas favorables (o más del 40 % con IHO-S regular/malo); la meta propuesta es una mejora de 30 puntos porcentuales (tope 90 %).',{sz:9,i:1,before:4}));
   return B}
 const AGE6=[['Menos de 1 año',0,0],['1 a 3 años',1,3],['4 a 5 años',4,5],['6 a 12 años',6,12],['13 a 17 años',13,17],['18 a 64 años',18,64],['65 años a más',65,200]];
 function pobTabla(L,groups,sexKey){const tot=L.length||1;const rows=[];let tH=0,tM=0;
@@ -2029,9 +2031,9 @@ function anexo2(Dt){
     iho:(()=>{const by=Dt.byT;const allA=[...ages(Dt.dx.map(r=>({edad:+r.edad})),3),...grp];
       const rows=allA.map(([lab,a,b])=>{const f=s=>s.filter(r=>+r.edad>=a&&+r.edad<=b);const s0=f(by[0]);return[lab,s0.length,fx(st(s0.map(Dt.ipbOf)).m),fx(st(f(by[1]).map(Dt.ipbOf)).m),fx(st(f(by[2]).map(Dt.ipbOf)).m)]});
       rows.push([{s:'Total',b:1},{s:by[0].length,b:1},...by.map(s=>({s:fx(st(s.map(Dt.ipbOf)).m),b:1}))]);
-      const t1=iT([[{s:'Edad',vm:'r'},{s:'N.º de individuos examinados',vm:'r'},{s:'Variación en el IHO (IPB promedio)',span:3}],[{s:'',vm:'c'},{s:'',vm:'c'},'Promedio en el diagnóstico','Promedio del 1er control','Promedio del 2do control']],rows,[70,80,110,110,110]);
-      const ih=Dt.ih;const t2=iT([['Condición (IPB)','Diagnóstico','1er control','2do control']],[['Bueno (0 – 0,6)',...ih.map(x=>x.n?x.b+' ('+pc(x.b/x.n)+')':'—')],['Regular (0,7 – 1,8)',...ih.map(x=>x.n?x.reg+' ('+pc(x.reg/x.n)+')':'—')],['Malo (1,9 – 3)',...ih.map(x=>x.n?x.mal+' ('+pc(x.mal/x.n)+')':'—')],[{s:'Total evaluados',b:1},...ih.map(x=>({s:x.n||'—',b:1}))]],[150,100,100,100],{leftFirst:1});
-      return[t1,iP('Condición de higiene oral según el índice de placa blanda (IPB):',{b:1,before:6,al:'left'}),t2,iP(ih[1].n||ih[2].n?'':'Aún no hay controles de IHO registrados en la app; las columnas de control se completarán al registrarlos.',{sz:8.5,i:1})]})(),
+      const t1=iT([[{s:'Edad',vm:'r'},{s:'N.º de individuos examinados',vm:'r'},{s:'Variación en el IHO-S (IPB + IPC, promedio)',span:3}],[{s:'',vm:'c'},{s:'',vm:'c'},'Promedio en el diagnóstico','Promedio del 1er control','Promedio del 2do control']],rows,[70,80,110,110,110]);
+      const ih=Dt.ih;const t2=iT([['Condición (IHO-S)','Diagnóstico','1er control','2do control']],[['Bueno (0 – 1,2)',...ih.map(x=>x.n?x.b+' ('+pc(x.b/x.n)+')':'—')],['Regular (1,3 – 3,0)',...ih.map(x=>x.n?x.reg+' ('+pc(x.reg/x.n)+')':'—')],['Malo (3,1 – 6,0)',...ih.map(x=>x.n?x.mal+' ('+pc(x.mal/x.n)+')':'—')],[{s:'Total evaluados',b:1},...ih.map(x=>({s:x.n||'—',b:1}))]],[150,100,100,100],{leftFirst:1});
+      return[t1,iP('Condición de higiene oral según el índice de higiene oral simplificado (IHO-S = placa blanda + placa calcificada):',{b:1,before:6,al:'left'}),t2,iP(ih[1].n||ih[2].n?'IHO-S de Greene y Vermillion (0–6). En los controles la placa calcificada (IPC) se registró como 0, porque se realizó profilaxis y destartraje en el P.S. I-3 Paccha.':'Aún no hay controles de IHO registrados en la app; las columnas de control se completarán al registrarlos.',{sz:8.5,i:1})]})(),
     capso:(()=>{const T=Dt.capT;const has=T.map(s=>s.length>0);const tk=CAP_TOMAS.map((t,i)=>i).filter(i=>i===0||has[i]);
       const H=['Indicador (respuesta esperada)',...tk.map(i=>CAP_TOMAS[i].split(' (')[0]+' (n = '+T[i].length+')')];
       const sec=(t)=>[{s:t,b:1,span:H.length,al:'left',fill:'#F3F5F6'}];
@@ -2068,7 +2070,7 @@ const ACTS={
   conG:{a:['Sesión educativa sobre dieta cariogénica: «semáforo de los alimentos» y alimentos que dañan los dientes','Sesión educativa sobre la importancia del cepillado y las partes de la boca que se deben limpiar (dientes, lengua y encías)','Sesión educativa sobre la frecuencia de visitas al dentista (cada 6 meses y antes del primer año de vida)']},
   pra:{a:['Demostración de la técnica de cepillado con macromodelo y cepillado supervisado','Control de placa bacteriana con pastillas reveladoras y retroalimentación individual','Entrega de material educativo (folletos y gigantografías) para el hogar']},
   act:{a:['Dinámicas participativas y sociodramas sobre el cuidado de la salud oral','Mensajes clave reforzados por docentes tutores y padres de familia']},
-  iho:{a:['Demostración de la técnica de cepillado con macromodelo y cepillado supervisado','Control de placa bacteriana (IPB) en el diagnóstico y en dos controles posteriores','Charla a padres de familia sobre supervisión del cepillado en casa']}};
+  iho:{a:['Demostración de la técnica de cepillado con macromodelo y cepillado supervisado','Profilaxis y destartraje en el P.S. I-3 Paccha','Control del índice de higiene oral (IHO-S) en el diagnóstico y en dos controles posteriores','Charla a padres de familia sobre supervisión del cepillado en casa']}};
 function actsFor(o){if(o.dom==='con')return /fluor|flúor|sal|pasta/.test(o.txt)?ACTS.con.a:o.k==='p5'?[ACTS.conG.a[0]]:/dentista/.test(o.txt)?[ACTS.conG.a[2]]:[ACTS.conG.a[1]];
   if(o.dom==='pra')return o.k==='p11'?[ACTS.conG.a[0],ACTS.pra.a[2]]:/dentista|remedio/.test(o.txt)?[ACTS.conG.a[2],'Referencia de casos con necesidad de tratamiento al C.S. I-3 Paccha']:/fluor/.test(o.txt)?ACTS.con.a:ACTS.pra.a;
   return o.dom==='act'?ACTS.act.a:ACTS.iho.a}
@@ -2098,14 +2100,14 @@ function anexo3(Dt){const B=[];const N0=Math.max(Dt.dx.length,Dt.capT[0].length)
   B.push(iT([['Actividad','Fecha','Responsable']],[['Diagnóstico: ficha epidemiológica, IHO-S y CAPSO 1',Fd.dx,'Interno de odontología'],['Censo de habitantes (familias)',(()=>{const a=Dt.FAMS.map(f=>f.fecha).filter(Boolean).sort();return a.length?toDMY(a[0])+' al '+toDMY(a[a.length-1]):'—'})(),'Interno de odontología'],['Sesiones educativas y demostrativas (intervención)',Fd.int,'Interno de odontología / docentes'],['1er control: IHO y CAPSO 2',Fd.c1,'Interno de odontología'],['2do control: IHO y CAPSO 3',Fd.c2,'Interno de odontología'],['Análisis de resultados e informe final','Diciembre 2026','Interno de odontología']].map(r=>[{s:r[0],al:'left'},r[1],r[2]]),[260,120,120],{leftFirst:1}));
   B.push(iH('Matrices de programación por objetivo específico'));
   Dt.OE.forEach(o=>{B.push(iP([{s:'OE'+o.n+'. ',b:1},o.kind==='iho'?'Reducir el porcentaje de la población '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.':'Incrementar el porcentaje de la población que '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.'],{before:6,keep:1,al:'left'}));
-    B.push(iT([['Actividad','Meta','Unidad de medida','Indicador','Fecha','Responsable']],actsFor(o).map(a=>[{s:a,al:'left'},N0,/Control de placa/.test(a)?'Control realizado':/material/.test(a)?'Material entregado':/Referencia/.test(a)?'Paciente referido':'Persona capacitada',o.kind==='iho'?'% con IPB regular/malo':'% que '+o.txt.split(' ').slice(0,4).join(' ')+'…',Fd.int,'Interno']),[190,40,70,110,70,50],{leftFirst:1}))});
+    B.push(iT([['Actividad','Meta','Unidad de medida','Indicador','Fecha','Responsable']],actsFor(o).map(a=>[{s:a,al:'left'},N0,/Control de/.test(a)?'Control realizado':/Profilaxis/.test(a)?'Persona atendida':/material/.test(a)?'Material entregado':/Referencia/.test(a)?'Paciente referido':'Persona capacitada',o.kind==='iho'?'% con IHO-S regular/malo':'% que '+o.txt.split(' ').slice(0,4).join(' ')+'…',Fd.int,'Interno']),[190,40,70,110,70,50],{leftFirst:1}))});
   return B}
 function anexo4(Dt){const B=[];const N0=Math.max(Dt.dx.length,Dt.capT[0].length);const T=Dt.capT;const last=T[2].length?2:T[1].length?1:0;const lastI=Dt.byT[2].length?2:Dt.byT[1].length?1:0;
   B.push(iP('Para cada objetivo específico se presentan las actividades realizadas, su producto (meta y unidad de medida) y la evaluación con indicadores de cobertura, volumen de atenciones y variación del indicador entre el diagnóstico y los controles.',{after:8}));
   Dt.OE.forEach(o=>{B.push(iP([{s:'OBJETIVO ESPECÍFICO '+o.n+'. ',b:1},o.kind==='iho'?'Reducir el porcentaje de la población '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.':'Incrementar el porcentaje de la población que '+o.txt+' de '+fx(o.base,1)+'% a '+fx(o.meta,0)+'%.'],{before:8,keep:1,al:'left'}));
     let ev;
     if(o.kind==='iho'){const ih=Dt.ih;const c=ih[lastI];
-      ev=lastI?'Cobertura del control: '+c.n+' de '+ih[0].n+' ('+pc(ih[0].n?c.n/ih[0].n:null)+'). IPB regular/malo: diagnóstico '+pc(ih[0].rmP)+(ih[1].n?' → 1er control '+pc(ih[1].rmP):'')+(ih[2].n?' → 2do control '+pc(ih[2].rmP):'')+'. IPB promedio: '+fx(ih[0].m)+(ih[1].n?' → '+fx(ih[1].m):'')+(ih[2].n?' → '+fx(ih[2].m):'')+'. Meta: '+fx(o.meta,0)+'% o menos → '+(c.rmP!=null&&c.rmP*100<=o.meta?'LOGRADA':'NO LOGRADA')+'.'
+      ev=lastI?'Cobertura del control: '+c.n+' de '+ih[0].n+' ('+pc(ih[0].n?c.n/ih[0].n:null)+'). IHO-S regular/malo: diagnóstico '+pc(ih[0].rmP)+(ih[1].n?' → 1er control '+pc(ih[1].rmP):'')+(ih[2].n?' → 2do control '+pc(ih[2].rmP):'')+'. IHO-S promedio: '+fx(ih[0].m)+(ih[1].n?' → '+fx(ih[1].m):'')+(ih[2].n?' → '+fx(ih[2].m):'')+'. Meta: '+fx(o.meta,0)+'% o menos → '+(c.rmP!=null&&c.rmP*100<=o.meta?'LOGRADA':'NO LOGRADA')+'.'
         :'Pendiente: aún no hay controles de IHO registrados en la app.'}
     else{const v=o.kind==='act'?Dt.actF[last]:o.it.v[last];const p=v.p;
       ev=last?'Cobertura del CAPSO de control: '+T[last].length+' de '+T[0].length+' ('+pc(T[0].length?T[last].length/T[0].length:null)+'). Indicador: '+fx(o.base,1)+'% en el diagnóstico → '+(p!=null?fx(p*100,1)+'%':'sin dato')+' en el CAPSO '+(last+1)+' (variación '+(p!=null?(p*100-o.base>=0?'+':'')+fx(p*100-o.base,1)+' puntos':'—')+'). Meta: '+fx(o.meta,0)+'% → '+(p!=null&&p*100>=o.meta?'LOGRADA':'NO LOGRADA')+'.'
@@ -2208,10 +2210,10 @@ function infCtx(Dt){const L=Dt.persons,P=[];const n=L.length;const al=L.filter(p
   if(fq('enf'))P.push('Censo — enfermedades reportadas en el último año: '+fq('enf')+'.');if(fq('mue'))P.push('Censo — causas de muerte reportadas: '+fq('mue')+'.');
   const V=Dt.V,vp=V.filter(v=>v.P),vd=V.filter(v=>v.D);const prev=V.length?V.filter(v=>(v.P?v.CPOD:0)+(v.D?v.ceod:0)>0).length/V.length:null;
   P.push('Fichas epidemiológicas de diagnóstico: '+Dt.dx.length+'. CPOD promedio '+fx(st(vp.map(v=>v.CPOD)).m)+' (n = '+vp.length+'; C '+fx(st(vp.map(v=>v.C)).m)+', P '+fx(st(vp.map(v=>v.Pp)).m)+', O '+fx(st(vp.map(v=>v.O)).m)+'). ceod promedio '+fx(st(vd.map(v=>v.ceod)).m)+' (n = '+vd.length+'). Prevalencia de experiencia de caries: '+pc(prev)+'.');
-  ['Diagnóstico','1er control','2do control'].forEach((t,i)=>{const h=Dt.ih[i];if(h.n)P.push('IHO-S ('+t+'): n = '+h.n+', IPB promedio '+fx(h.m)+'; bueno '+pc(h.b/h.n)+', regular '+pc(h.reg/h.n)+', malo '+pc(h.mal/h.n)+'.')});
+  ['Diagnóstico','1er control','2do control'].forEach((t,i)=>{const h=Dt.ih[i];if(h.n)P.push('IHO-S = IPB + IPC ('+t+'): n = '+h.n+', IHO-S promedio '+fx(h.m)+'; bueno '+pc(h.b/h.n)+', regular '+pc(h.reg/h.n)+', malo '+pc(h.mal/h.n)+'.')});
   P.push('CAPSO aplicados: diagnóstico '+Dt.capT[0].length+', 1er control '+Dt.capT[1].length+', 2do control '+Dt.capT[2].length+'. Conocimientos correctos promedio (0 a 9) en el diagnóstico: '+fx(Dt.conM[0].m)+'. Actitud favorable en el diagnóstico: '+pc(Dt.actF[0].p)+'.');
   P.push('Indicadores CAPSO (% favorable: diagnóstico / controles): '+Dt.items.map(x=>x.q.split('.')[0]+' '+x.txt+': '+x.v.map(v=>v.a?pc(v.p):'—').join(' / ')).join('; ')+'.');
-  P.push('Objetivos generales y específicos de la intervención (calculados de las deficiencias; deficiente < 60 % favorable, o > 40 % con IPB regular/malo; meta = línea de base + 30 puntos, tope 90 %):');
+  P.push('Objetivos generales y específicos de la intervención (calculados de las deficiencias; deficiente < 60 % favorable, o > 40 % con IHO-S regular/malo; meta = línea de base + 30 puntos, tope 90 %):');
   const T=Dt.capT,last=T[2].length?2:T[1].length?1:0,lastI=Dt.byT[2].length?2:Dt.byT[1].length?1:0;
   infObjetivos(Dt).forEach(b=>{if(b.t==='p'){const s=(b.lab?b.lab+' ':'')+b.runs.map(r=>r.s).join('');if(!/^Línea de base/.test(s))P.push('  '+s)}});
   Dt.OE.forEach(o=>{let r;if(o.kind==='iho'){const c=Dt.ih[lastI];r=lastI?'resultado en el último control '+pc(c.rmP)+' → '+(c.rmP!=null&&c.rmP*100<=o.meta?'meta lograda':'meta no lograda'):'sin control de IHO aún'}
@@ -2447,13 +2449,13 @@ function renderCtl(){const box=$('#klist');if(!box)return;
   const L=D.filter(o=>(o.ctl&&kUndo[o.ctl.id])||(f==='all'?true:f==='iho'?o.fI:f==='cap'?o.fC:(o.fI||o.fC))).filter(o=>!g||(o.grado||'—')===g).filter(o=>!q||q.split(' ').every(t=>norm(o.nombre).includes(t)))
     .sort((a,b)=>(a.grado||'').localeCompare(b.grado||'','es',{numeric:true})||a.nombre.localeCompare(b.nombre));
   const k=+$('#kTom').value;
-  $('#kInfo').innerHTML=L.length+' persona'+(L.length===1?'':'s')+' · IHO: escribe la placa (IPB) de cada sextante con 0–3 (<b>9</b> = no registrable); el cursor avanza solo y al completar el último sextante se guarda y pasa a la siguiente persona. CAPSO abre el formulario como '+esc(CAP_TOMAS[k])+'.';
+  $('#kInfo').innerHTML=L.length+' persona'+(L.length===1?'':'s')+' · IHO: escribe la placa blanda (IPB) de cada sextante con 0–3 (<b>9</b> = no registrable); la placa calcificada (IPC) se registra como 0 (profilaxis y destartraje en el establecimiento). Al completar el último sextante se guarda y pasa a la siguiente persona. CAPSO abre el formulario como '+esc(CAP_TOMAS[k])+'.';
   box.innerHTML='';if(!L.length){box.innerHTML='<p class="muted">Nadie pendiente con estos filtros.</p>';return}
   L.slice(0,kShow).forEach((o,ix)=>{const el=document.createElement('div');el.className='it';el.style.cssText='flex-wrap:wrap;gap:8px';el.dataset.ix=ix;el.dataset.n=o.nombre;
-    const I0=o.dx?ihoInfo(o.dx):null;const v0=I0&&I0.ipb!=null?'Dx IPB '+fmt(I0.ipb):'';
+    const I0=o.dx?ihoInfo(o.dx):null;const v0=I0&&I0.iho!=null?'Dx IHO-S '+fmt(I0.iho)+(I0.full?'':' (solo IPB)'):'';
     let h='<div style="min-width:180px;flex:1"><b>'+esc(o.nombre)+'</b><div class="muted">'+esc(o.grado||'—')+' · '+(o.edad||'—')+' a'+(v0?' · '+v0:'')+'</div></div><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">';
     if(!o.ihoOk)h+='<span class="muted" style="font-size:12px">'+(o.dx?'IHO no aplica':'Sin odontograma de diagnóstico')+'</span>';
-    else if(o.ctl){const I=ihoInfo(o.ctl);h+='<span class="badge" style="background:#dcfce7;color:#166534">✓ IHO '+(I.ipb!=null?'IPB '+fmt(I.ipb)+' · '+I.cls:'')+'</span>'+(kUndo[o.ctl.id]?'<button class="btn sm kundo">Deshacer</button>':'')}
+    else if(o.ctl){const I=ihoInfo(o.ctl);h+='<span class="badge" style="background:#dcfce7;color:#166534">✓ IHO-S '+(I.iho!=null?fmt(I.iho)+' · '+I.cls:'')+'</span>'+(kUndo[o.ctl.id]?'<button class="btn sm kundo">Deshacer</button>':'')}
     else{h+='<div class="row kiho" style="gap:4px">'+SEXT.map((_,i)=>{const t=kT(o.dx,i);return'<label class="ksx"><span>'+(t||'—')+'</span><input class="kin" data-s="'+i+'" maxlength="1" autocomplete="off" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done"'+(t?'':' disabled')+'></label>'}).join('')+
       '</div><span class="kres muted" style="font-size:12px;min-width:70px"></span><button class="btn sm pri ksave">Guardar IHO</button>'}
     if(o.capOk)h+=o.cc?'<span class="badge" style="background:#dcfce7;color:#166534">✓ CAPSO</span>':'<button class="btn sm kcap">'+esc(CAP_TOMAS[k].split(' (')[0])+'</button>';
@@ -2461,7 +2463,7 @@ function renderCtl(){const box=$('#klist');if(!box)return;
     el.innerHTML=h+'</div>';box.appendChild(el);
     const ins=[...el.querySelectorAll('.kin:not(:disabled)')];
     const vals=()=>SEXT.map((_,i)=>{const e=el.querySelector('.kin[data-s="'+i+'"]');if(!e||e.disabled)return null;const c=e.value.toUpperCase();return c==='N'?'x':/^[0-3]$/.test(c)?+c:undefined});
-    const upd=()=>{const v=vals();const n=v.filter(x=>typeof x==='number');el.querySelector('.kres').textContent=n.length?'IPB '+fmt(n.reduce((a,b)=>a+b,0)/n.length):''};
+    const upd=()=>{const v=vals();const n=v.filter(x=>typeof x==='number');el.querySelector('.kres').textContent=n.length?'IHO-S '+fmt(n.reduce((a,b)=>a+b,0)/n.length):''};
     ins.forEach((e,j)=>{e.oninput=()=>{let c=e.value.slice(-1).toUpperCase();if(c==='9')c='N';if(!/^[0-3N]$/.test(c))c='';e.value=c;upd();if(c&&ins[j+1])ins[j+1].focus();
         else if(c&&!ins[j+1]&&ins.every(x=>x.value))ctlSave(o,el,vals())};
       e.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();ctlSave(o,el,vals())}else if(ev.key==='Backspace'&&!e.value&&ins[j-1]){ins[j-1].focus()}}});
@@ -2478,9 +2480,9 @@ function ctlSave(o,el,v){const fe=kFechaISO();if(!fe){lmsg('Escribe la fecha del
   if(!v.some(x=>typeof x==='number')){lmsg('Hace falta al menos un sextante con valor 0–3.');return}
   const k=+$('#kTom').value,dx=o.dx;const now=Date.now();const id='r'+now.toString(36)+Math.random().toString(36).slice(2,7);
   const a=ageOf(dx.nac,fe);const edad=a!=null&&a>=0?a:+dx.edad;
-  const rec={id,nombre:dx.nombre,nac:dx.nac||'',dni:dx.dni||'',hc:dx.hc||'',sis:dx.sis||'',dir:dx.dir||'',colegio:dx.colegio||'',edadYMD:ageYMD(dx.nac,fe)||'',est:estBlank(),edad,sexo:dx.sexo,grado:dx.grado,tipo:T_IHO[k],fecha:fe,dent:dx.dent,pos:JSON.parse(JSON.stringify(dx.pos||{})),iho:v,ipc:[null,null,null,null,null,null],ihoNA:false,ihoT:SEXT.map((_,i)=>kT(dx,i)),obs:'',creado:now,actualizado:now};
+  const rec={id,nombre:dx.nombre,nac:dx.nac||'',dni:dx.dni||'',hc:dx.hc||'',sis:dx.sis||'',dir:dx.dir||'',colegio:dx.colegio||'',edadYMD:ageYMD(dx.nac,fe)||'',est:estBlank(),edad,sexo:dx.sexo,grado:dx.grado,tipo:T_IHO[k],fecha:fe,dent:dx.dent,pos:JSON.parse(JSON.stringify(dx.pos||{})),iho:v,ipc:v.map(x=>typeof x==='number'?0:x),ihoNA:false,ihoT:SEXT.map((_,i)=>kT(dx,i)),obs:'',creado:now,actualizado:now};
   pending[id]=JSON.parse(JSON.stringify(rec));LS.set(LSP+'pending',pending);
-  let nx=el.nextElementSibling;while(nx&&!nx.querySelector('.kin:not(:disabled)'))nx=nx.nextElementSibling;kNext=nx?nx.dataset.n:null;kUndo[id]=1;const I=ihoInfo(rec);lmsg('IHO guardado: '+rec.nombre+' · IPB '+fmt(I.ipb)+' ('+I.cls+').',true);
+  let nx=el.nextElementSibling;while(nx&&!nx.querySelector('.kin:not(:disabled)'))nx=nx.nextElementSibling;kNext=nx?nx.dataset.n:null;kUndo[id]=1;const I=ihoInfo(rec);lmsg('IHO guardado: '+rec.nombre+' · IHO-S '+fmt(I.iho)+' ('+I.cls+').',true);
   renderList();flush()}
 function ctlCap(o){const k=+$('#kTom').value;const fe=kFechaISO();
   const has=G.nombre||Object.values((G.raw||{}).a||{}).some(v=>v);if(has&&!confirm('Hay un CAPSO sin guardar ('+(G.nombre||'sin nombre')+'). Se reemplazará por '+o.nombre+'. ¿Continuar?'))return;
