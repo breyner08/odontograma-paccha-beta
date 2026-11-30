@@ -209,7 +209,7 @@ table.t td:last-child{text-align:right;font-weight:600}
     </div>
     <div id="kbox" class="hide" style="margin-top:6px">
       <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap">
-        <select id="kTom" style="flex:1;min-width:140px"><option value="2">2do control</option><option value="1">1er control</option></select>
+        <select id="kTom" style="flex:1;min-width:140px"><option value="1">1er control (CAPSO 2)</option><option value="2">2do control (CAPSO 3)</option></select>
         <input id="kFecha" inputmode="numeric" placeholder="DD/MM/AAAA" style="flex:1;min-width:120px" title="Fecha del control">
         <select id="kGrp" style="flex:1;min-width:150px"></select>
         <select id="kFlt" style="flex:1;min-width:150px"><option value="any">Falta IHO o CAPSO</option><option value="iho">Falta IHO</option><option value="cap">Falta CAPSO</option><option value="all">Todos</option></select>
@@ -2434,7 +2434,7 @@ function ctlData(){const k=+$('#kTom').value;const tI=T_IHO[k],tC=CAP_TOMAS[k];c
     o.ihoOk=!!o.dx&&!o.dx.ihoNA;o.capOk=!!o.c1&&o.edad>=12;o.fI=o.ihoOk&&!o.ctl;o.fC=o.capOk&&!o.cc;return o})}
 function renderCtl(){const box=$('#klist');if(!box)return;
   if(!$('#kFecha').value)$('#kFecha').value=toDMY(LS.get(LSP+'kfecha',today()));
-  const tk=LS.get(LSP+'ktom','2');if($('#kTom').value!==tk&&!$('#kTom')._set){$('#kTom').value=tk;$('#kTom')._set=1}
+  const tk=LS.get(LSP+'ktom1','1');if($('#kTom').value!==tk&&!$('#kTom')._set){$('#kTom').value=tk;$('#kTom')._set=1}
   const D=ctlData();$('#nK').textContent=D.filter(o=>o.fI||o.fC).length;if(lview!=='k')return;
   const gs=[...new Set(D.map(o=>o.grado||'—'))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));const gv=$('#kGrp').value;
   $('#kGrp').innerHTML='<option value="">Todos los grupos</option>'+gs.map(g=>'<option'+(g===gv?' selected':'')+'>'+esc(g)+'</option>').join('');
@@ -2476,7 +2476,7 @@ function ctlCap(o){const k=+$('#kTom').value;const fe=kFechaISO();
   const has=G.nombre||Object.values((G.raw||{}).a||{}).some(v=>v);if(has&&!confirm('Hay un CAPSO sin guardar ('+(G.nombre||'sin nombre')+'). Se reemplazará por '+o.nombre+'. ¿Continuar?'))return;
   G=capNew();G.toma=CAP_TOMAS[k];if(fe)G.fecha=fe;capPersist();capFill();pickCap(o.nombre);G.toma=CAP_TOMAS[k];if(fe)G.fecha=fe;
   capPersist();capFill();show('C');window.scrollTo(0,0)}
-$('#kTom').onchange=()=>{LS.set(LSP+'ktom',$('#kTom').value);kShow=60;renderCtl()};
+$('#kTom').onchange=()=>{LS.set(LSP+'ktom1',$('#kTom').value);kShow=60;renderCtl()};
 $('#kGrp').onchange=$('#kFlt').onchange=()=>{kShow=60;renderCtl()};
 $('#kFecha').onchange=()=>{const f=kFechaISO();if(f)LS.set(LSP+'kfecha',f)};
 function pendOdo(x){
