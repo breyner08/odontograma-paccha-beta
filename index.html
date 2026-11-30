@@ -1555,10 +1555,10 @@ function famEditor(){
   h+='<div class="cenScanW hide" style="margin:8px 0"><button class="btn sm cenScanB" data-cscan="0">📷 Escanear censo (2 hojas)</button> <span class="muted" style="font-size:12px">Solo con internet · llena la familia sin guardarla</span></div><div id="cenStep" class="row hide" style="gap:8px;margin:6px 0"><button class="btn sm pri" id="cenS2">📷 Hoja 2</button><button class="btn sm" id="cenSGo">Leer solo la hoja 1</button><button class="btn sm" id="cenSX">Cancelar</button></div><div id="famScanMsg" class="msg hide"></div>';
   h+='<div class="grid" style="margin-top:10px"><label class="f">Alumno<input data-fk="alumno" value="'+esc(f.alumno||'')+'"></label><label class="f">Fecha de encuesta<input id="famFecha" data-fk="fechaT" inputmode="numeric" placeholder="DD/MM/AAAA" value="'+esc(toDMY(f.fecha))+'"></label><label class="f">Comunidad<input data-fk="comunidad" value="'+esc(f.comunidad||'')+'" placeholder="Caserío / sector"></label><label class="f">Calle N.º<input data-fk="calle" value="'+esc(f.calle||'')+'"></label></div>';
   h+='<h2 style="margin-top:16px">Integrantes</h2><div class="muted" style="font-size:13px;margin-bottom:6px">Escribe el nombre o DNI: si la persona está en el padrón o ya tiene registros, se completan sus datos. Los botones de cada integrante abren su odontograma o su CAPSO.</div>';
-  f.miembros.forEach((m,i)=>{const ed=famAge(m);const fem=m.sexo==='0',adulto=ed===''||+ed>=10;const od=S.odo(m),cp=S.cap(m);
+  f.miembros.forEach((m,i)=>{const ed=famAge(m);const fem=m.sexo==='0',adulto=ed===''||+ed>=10;const od=S.odo(m),cp=S.cap(m);const noCap=ed!==''&&ed!=null&&+ed<12;/* CAPSO solo desde los 12 años */
     const sel=(k,L,lab,w)=>'<label class="f"'+(w?' style="'+w+'"':'')+'>'+lab+'<select data-m="'+i+'" data-k="'+k+'">'+optH(L,m[k])+'</select></label>';
     const flag=cenScanFlag&&cenScanFlag.T.includes(i);h+='<div class="card'+(flag?' scanq':'')+'" style="padding:10px;margin:8px 0;box-shadow:none;border:1px solid '+(flag?'#f59e0b':'var(--bd)')+'">';
-    h+='<div class="row" style="justify-content:space-between;align-items:center;gap:6px"><b>'+(i+1)+'.</b><div class="row" style="gap:6px"><button class="btn sm'+(od?'':' pri')+'" data-go="odo" data-i="'+i+'"'+(m.nombre&&!od?'':' disabled')+'>'+(od?'✓ ':'')+'Odontograma</button><button class="btn sm'+(cp?'':' pri')+'" data-go="cap" data-i="'+i+'"'+(m.nombre&&!cp?'':' disabled')+'>'+(cp?'✓ ':'')+'CAPSO</button><button class="btn sm" data-del="'+i+'" title="Quitar integrante">✕</button></div></div>';
+    h+='<div class="row" style="justify-content:space-between;align-items:center;gap:6px"><b>'+(i+1)+'.</b><div class="row" style="gap:6px"><button class="btn sm'+(od?'':' pri')+'" data-go="odo" data-i="'+i+'"'+(m.nombre&&!od?'':' disabled')+'>'+(od?'✓ ':'')+'Odontograma</button>'+(noCap&&!cp?'':'<button class="btn sm'+(cp?'':' pri')+'" data-go="cap" data-i="'+i+'"'+(m.nombre&&!cp?'':' disabled')+'>'+(cp?'✓ ':'')+'CAPSO</button>')+'<button class="btn sm" data-del="'+i+'" title="Quitar integrante">✕</button></div></div>';
     h+='<div class="grid" style="margin-top:6px"><label class="f" style="grid-column:1/-1;position:relative">Nombres y apellidos<input data-m="'+i+'" data-k="nombre" value="'+esc(m.nombre)+'" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Nombre completo o DNI"><div class="sug hide" data-sug="'+i+'"></div></label>';
     h+='<label class="f">N.º DNI<input data-m="'+i+'" data-k="dni" inputmode="numeric" maxlength="8" value="'+esc(m.dni)+'"></label><label class="f">Código SIS<input data-m="'+i+'" data-k="sis" value="'+esc(m.sis)+'"></label>';
     h+=sel('rel',CEN.rel,'Relación con jefe de familia');
@@ -1638,6 +1638,7 @@ function famGo(kind,i){
   const x={n:m.nombre,d:m.dni||'',b:m.nac||'',s:m.sexo==='0'?'Femenino':m.sexo==='1'?'Masculino':'',a:[f.calle?'Calle '+f.calle:'',f.comunidad].filter(Boolean).join(', ')};
   const ed=famAge(m);
   if(kind==='odo'){pendOdo(x);if(F.nombre!==m.nombre)return;if(f.fecha)F.fecha=f.fecha;if(m.nac){const a=ageOf(m.nac,F.fecha);if(a!=null&&a>=0)F.edad=String(a)}if(!F.edad&&ed)F.edad=ed;if(m.col!=='1'){F.grado='Comunidad / domicilio';F.colegio=''}if(!F.dir&&x.a)F.dir=x.a;if(!F.touched)F.pos=blankPos(F.dent,F.edad);persist();fillForm();return}
+  if(ed!==''&&ed!=null&&+ed<12)return;
   pendCap(x);if(G.nombre!==m.nombre)return;if(f.fecha)G.fecha=f.fecha;if(m.nac){const a=ageOf(m.nac,G.fecha);if(a!=null&&a>=0)G.edad=String(a)}if(!G.edad&&ed)G.edad=ed;
   {const S=famSalt(f,m,G.toma);if(S){G.raw=G.raw||{a:{}};G.raw.a=G.raw.a||{};const T=[];
     if(S.sal){if(S.sal.q14&&!G.raw.a.q14)G.raw.a.q14=S.sal.q14;if(S.sal.salFl!=null&&G.raw.salFl==null)G.raw.salFl=S.sal.salFl;T.push('P14 (sal) de '+S.sal.de+(S.sal.q14?' — «'+S.sal.q14+'»':''))}
@@ -2384,7 +2385,7 @@ function pendData(){
   allRecords().forEach(r=>{const d=String(r.dni||'').replace(/\D/g,'');if(d.length===8)od.add(d);odN.add(norm(r.nombre))});
   allCapso().forEach(r=>{const d=String(r.dni||'').replace(/\D/g,'');if(d.length===8)cd.add(d);cdN.add(norm(r.nombre))});
   return PADRON.map(x=>{const n=x._n||(x._n=norm(x.n));const e=x.b?ageOf(x.b,today()):null;
-    return{x,n,edad:e!=null&&e>=0?e:null,odo:(x.d&&od.has(x.d))||odN.has(n),cap:(x.d&&cd.has(x.d))||cdN.has(n),dx:x.xc==='Sano'?'S':(x.xc==='Caries'||String(x.xc||'').startsWith('Urg'))?'C':'N'}})}
+    const ed=e!=null&&e>=0?e:null;return{x,n,edad:ed,odo:(x.d&&od.has(x.d))||odN.has(n),cap:(x.d&&cd.has(x.d))||cdN.has(n)||(ed!=null&&ed<12),noCap:ed!=null&&ed<12,dx:x.xc==='Sano'?'S':(x.xc==='Caries'||String(x.xc||'').startsWith('Urg'))?'C':'N'}})}
 function renderPend(){
   const box=$('#plist');if(!box)return;
   const D=pendData();const base=D.filter(p=>!p.odo||!p.cap);$('#nP').textContent=base.length;
@@ -2405,7 +2406,7 @@ function renderPend(){
     el.innerHTML='<div style="display:flex;gap:10px;align-items:flex-start;min-width:0"><span title="'+esc(x.xc?('Dx padrón: '+x.xc+(x.x?' · '+x.x:'')):'Sin dato de diagnóstico')+'" style="flex:none;width:16px;height:16px;border-radius:4px;margin-top:3px;background:'+col+'"></span><div style="min-width:0"><b>'+esc(x.n)+'</b><div class="muted">'+(x.d?'DNI '+esc(x.d):'Sin DNI')+' · '+(p.edad!=null?p.edad+' años':'edad sin dato')+'</div></div></div>';
     const bx=document.createElement('div');bx.className='row';
     const mk=(lab,done,fn)=>{const b=document.createElement('button');b.className='btn sm'+(done?'':' pri');b.textContent=(done?'✓ ':'')+lab;b.disabled=!!done;b.title=done?'Ya registrado':'Registrar '+lab;if(!done)b.onclick=fn;return b};
-    bx.append(mk('CAPSO',p.cap,()=>pendCap(x)),mk('Odontograma',p.odo,()=>pendOdo(x)));el.appendChild(bx);box.appendChild(el)});
+    if(!p.noCap)bx.append(mk('CAPSO',p.cap,()=>pendCap(x)));bx.append(mk('Odontograma',p.odo,()=>pendOdo(x)));el.appendChild(bx);box.appendChild(el)});
   if(L.length>pendShow){const b=document.createElement('button');b.className='btn';b.style.width='100%';b.textContent='Mostrar más ('+(L.length-pendShow)+' restantes)';b.onclick=()=>{pendShow+=60;renderPend()};box.appendChild(b)}
 }
 function pendOdo(x){
