@@ -2427,10 +2427,11 @@ const kT=(dx,i)=>{if(Array.isArray(dx.ihoT)&&dx.ihoT.length===6&&dx.ihoT.some(x=
 const kKey=r=>{const d=String(r.dni||'').replace(/\D/g,'');return d.length===8?'d:'+d:'n:'+norm(r.nombre)};
 function kFechaISO(){const v=$('#kFecha').value.trim();const m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(!m)return null;const s=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');return isNaN(new Date(s))?null:s}
 function ctlData(){const k=+$('#kTom').value;const tI=T_IHO[k],tC=CAP_TOMAS[k];const P={};
-  const add=(r,f)=>{let key=kKey(r);if(!P[key]){const alt='n:'+norm(r.nombre);if(P[alt]){P[key]=P[alt];delete P[alt]}else P[key]={nombre:r.nombre}}f(P[key])};
+  const byD={},byN={},all=[];/* misma persona si coincide el DNI o el nombre */
+  const add=(r,f)=>{const d=String(r.dni||'').replace(/\D/g,''),n=norm(r.nombre);let o=(d.length===8&&byD[d])||byN[n];if(!o){o={nombre:r.nombre};all.push(o)}if(d.length===8&&!byD[d])byD[d]=o;if(!byN[n])byN[n]=o;f(o)};
   allRecords().forEach(r=>{if(r.tipo==='Diagnóstico')add(r,o=>{if(!o.dx||(r.actualizado||0)>(o.dx.actualizado||0))o.dx=r});else if(r.tipo===tI)add(r,o=>o.ctl=r)});
   allCapso().forEach(r=>{if(r.toma===CAP_TOMAS[0])add(r,o=>o.c1=r);else if(r.toma===tC)add(r,o=>o.cc=r)});
-  return Object.values(P).filter(o=>o.dx||o.c1).map(o=>{const b=o.dx||o.c1;o.nombre=b.nombre;o.grado=(o.dx&&o.dx.grado)||(o.c1&&o.c1.grado)||'';o.edad=+(b.edad||0);
+  return all.filter(o=>o.dx||o.c1).map(o=>{const b=o.dx||o.c1;o.nombre=b.nombre;o.grado=(o.dx&&o.dx.grado)||(o.c1&&o.c1.grado)||'';o.edad=+(b.edad||0);
     o.ihoOk=!!o.dx&&!o.dx.ihoNA;o.capOk=!!o.c1&&o.edad>=12;o.fI=o.ihoOk&&!o.ctl;o.fC=o.capOk&&!o.cc;return o})}
 function renderCtl(){const box=$('#klist');if(!box)return;
   if(!$('#kFecha').value)$('#kFecha').value=toDMY(LS.get(LSP+'kfecha',today()));
