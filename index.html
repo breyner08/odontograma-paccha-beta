@@ -1940,7 +1940,7 @@ function infData(){
   const ihoDef=ih[0].rmP!=null&&ih[0].rmP>0.4;if(ihoDef){const b=ih[0].rmP*100;OE.push({kind:'iho',dom:'iho',base:b,meta:Math.max(10,floor5(b-30)),txt:'con índice de placa blanda (IPB) regular o malo'})}
   const domOrd={con:0,pra:1,act:2,iho:3};OE.sort((a,b)=>domOrd[a.dom]-domOrd[b.dom]||a.base-b.base);
   OE.forEach((o,i)=>o.n=i+1);
-  /* persona censada = tiene odontograma (diagnóstico) y CAPSO registrados; incluye alumnos, familias del censo y comunidad */
+  /* persona censada = toda persona evaluada (odontograma y/o CAPSO), sea alumno, integrante de familia o poblador: mismo trato */
   const PP=[],byN={},byD={};const getP=(nombre,dni)=>{const n=norm(nombre);if(!n)return null;const d=String(dni||'').replace(/\D/g,'');let o=(d.length===8&&byD[d])||byN[n];if(!o){o={nombre,edad:null,sexo:'',odo:false,cap:false,alumno:false,fam:false,instr:'',dni:''};PP.push(o)}byN[n]=o;if(d.length===8){byD[d]=o;o.dni=d}return o};
   const ed=v=>v!==''&&v!=null&&!isNaN(+v)?+v:null;
   dx.forEach(r=>{const o=getP(r.nombre,r.dni);if(!o)return;o.odo=true;if(o.edad==null)o.edad=ed(r.edad);if(!o.sexo&&r.sexo)o.sexo=r.sexo;if(/^\dº/.test(r.grado||''))o.alumno=true});
@@ -1948,7 +1948,7 @@ function infData(){
   const IMAP={'1':'Sin instrucción','2':'Primaria incompleta','3':'Primaria completa','4':'Secundaria incompleta','5':'Secundaria completa','6':'Superior incompleta','7':'Superior completa'};
   const cens=[];FAMS.forEach(f=>(f.miembros||[]).forEach(m=>{if(!m.nombre)return;const sx=m.sexo==='0'?'Femenino':m.sexo==='1'?'Masculino':'';cens.push(Object.assign({},m,{sx,fam:f}));
     const d=String(m.dni||'').replace(/\D/g,'');const o=(d.length===8&&byD[d])||byN[norm(m.nombre)];if(o){o.fam=true;if(!o.instr&&IMAP[m.instr])o.instr=IMAP[m.instr];if(!o.sexo&&sx)o.sexo=sx;if(o.edad==null)o.edad=ed(m.edad)}}));
-  const censados=PP.filter(o=>o.odo&&o.cap);
+  const censados=PP.filter(o=>o.odo||o.cap);
   return{R,C,FAMS,V,dx,byT,ih,capT,items,actF,conM,likItems,OE,actDef,ihoDef,persons:censados,PP,cens,ipbOf}}
 
 const POB='la población adolescente de la I.E. «Dos de Mayo» y sus familias del centro poblado Paccha';
@@ -2014,8 +2014,8 @@ function anexo2(Dt){
       return R})()}}
 function anexo1(Dt){const L=Dt.persons.map(p=>({edad:p.edad,sx:p.sexo,instr:p.instr,alumno:p.alumno}));
   const nf=Dt.FAMS.length;const out={};const al=Dt.persons.filter(p=>p.alumno).length,fa=Dt.persons.filter(p=>!p.alumno&&p.fam).length,co=L.length-al-fa;
-  out.total=[iP(L.length?L.length+' personas censadas (con ficha epidemiológica y CAPSO registrados): '+al+' alumnos de la I.E. «Dos de Mayo», '+fa+' integrantes de las '+nf+' familias del censo poblacional y '+co+' pobladores de la comunidad.':'Aún no hay personas con ficha epidemiológica y CAPSO registrados.')];
-  out.prop=[propTxt(L,'sx','Según el censo (personas con ficha epidemiológica y CAPSO),')];
+  out.total=[iP(L.length?L.length+' personas censadas (evaluadas con ficha epidemiológica): '+al+' alumnos de la I.E. «Dos de Mayo», '+fa+' integrantes de las '+nf+' familias del censo poblacional y '+co+' pobladores de la comunidad.':'Aún no hay personas evaluadas.')];
+  out.prop=[propTxt(L,'sx','Según las personas censadas,')];
   out.tabla=[pobTabla(L,AGE6,'sx')];
   const m15=L.filter(p=>p.edad!=null&&p.edad>=15&&(p.instr||p.alumno));const an=m15.filter(p=>/^sin instrucci|analfabet/i.test(p.instr||'')).length;
   out.analf=[iP(m15.length?pc(an/m15.length)+' ('+an+' de '+m15.length+' personas censadas de 15 años a más con dato de grado de instrucción).':'Sin datos suficientes de grado de instrucción en las personas censadas de 15 años a más.')];
@@ -2093,7 +2093,7 @@ function infBuild(tpl){
       b.runs.forEach(r=>{r.s=r.s.replace(/\bX(\s*hogares)/,n+'$1').replace(/^X$/,String(n))})})}
   /* 4.2.5 población del Plan Paralelo */
   {const L=Dt.persons;const al=L.filter(p=>p.alumno).length;
-    const i=find(/la poblacion censada para el plan paralelo/);const fa=L.filter(p=>!p.alumno&&p.fam).length;if(i>=0)replaceRange(i,i+1,[iP('La población censada para el Plan Paralelo abarca un total de '+L.length+' individuos ('+al+' alumnos de la I.E. «Dos de Mayo», '+fa+' integrantes de familias del censo poblacional y '+(L.length-al-fa)+' pobladores de la comunidad). Se considera persona censada a quien tiene registrados su ficha epidemiológica (odontograma) y su CAPSO.')]);
+    const i=find(/la poblacion censada para el plan paralelo/);const fa=L.filter(p=>!p.alumno&&p.fam).length;if(i>=0)replaceRange(i,i+1,[iP('La población censada para el Plan Paralelo abarca un total de '+L.length+' individuos ('+al+' alumnos de la I.E. «Dos de Mayo», '+fa+' integrantes de familias del censo poblacional y '+(L.length-al-fa)+' pobladores de la comunidad).')]);
     const k=find(/poblacion adolescentes y familiares/);const t=nextTbl(k>=0?k:i);if(t>=0)replaceRange(t,t+1,[pobTabla(L.map(p=>({edad:p.edad,sx:p.sexo})),AGE6.filter(g=>g[1]>0||L.some(p=>p.edad===0)),'sx'),iP('% calculado sobre el total de la población del Plan Paralelo.',{sz:8.5,i:1})]);
     const r=find(/respecto a la estructura por sexo/);if(r>=0)replaceRange(r,r+1,[propTxt(L.map(p=>({edad:p.edad,sx:p.sexo})),'sx','Respecto a la estructura por sexo de la sede del Plan Paralelo:')])}
   /* Anexo 1 */
