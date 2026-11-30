@@ -1624,7 +1624,7 @@ document.querySelector('#famL [data-cscan]').onclick=()=>cenScanStart(true);
 /* ---- escáner del censo familiar (solo con internet) ---- */
 const CEN_PROMPT=`Eres un asistente que transcribe fichas de CENSO DE HABITANTES en papel (Universidad Peruana Cayetano Heredia, Departamento Académico de Odontología Social, Internado de Odontología Social) llenadas a mano por un interno durante una visita domiciliaria. Recibirás una o dos fotos: la hoja «CENSO DE HABITANTES» y la hoja «CONDICIONES DE VIVIENDA / MORBI-MORTALIDAD». Transcribe EXACTAMENTE lo escrito; no inventes datos. Si algo está vacío deja "". Si algo es ilegible o dudoso pon tu mejor lectura, marca duda=true en ese integrante o agrega el nombre del campo a "dudas".
 
-HOJA 1 · CENSO DE HABITANTES. Encabezado: Alumno, Fecha de encuesta, Comunidad, Calle Nº. Tabla de hasta 12 filas (una por integrante) con columnas:
+HOJA 1 · CENSO DE HABITANTES. Encabezado: Alumno (no hace falta leerlo con precisión), Fecha de encuesta, Comunidad, Calle Nº. Tabla de hasta 12 filas (una por integrante) con columnas:
 - Nº · NOMBRES Y APELLIDOS
 - Acude Servicio de Salud: 0 No, 1 Sí → acude
 - NRO. DNI → dni (solo dígitos) · CÓDIGO SIS → sis
@@ -1651,7 +1651,7 @@ const CENS_SCHEMA=(()=>{const S={type:'string'};const mem={};['nombre','acude','
 function cenScanApply(d,base){
   const s=x=>String(x==null?'':x).trim(),Q=new Set((d.dudas||[]).map(x=>s(x).toLowerCase())),T=[];
   const code=(v,L)=>{v=s(v).replace(/\.$/,'');return L.some(([c])=>c===v)?v:''};
-  const f=base;f.alumno=s(d.alumno)||f.alumno;const fe=toISO(s(d.fecha_encuesta));if(fe)f.fecha=fe;else if(s(d.fecha_encuesta))Q.add('fecha');
+  const f=base;f.alumno=LS.get(LSP+'famAlumno',ALUMNO)||ALUMNO;Q.delete('alumno');const fe=toISO(s(d.fecha_encuesta));if(fe)f.fecha=fe;else if(s(d.fecha_encuesta))Q.add('fecha');
   if(s(d.comunidad))f.comunidad=s(d.comunidad);if(s(d.calle))f.calle=s(d.calle);
   f.miembros=(d.integrantes||[]).filter(m=>s(m.nombre)).map((m,i)=>{const o=famMem();o.nombre=s(m.nombre).replace(/\s+/g,' ').toUpperCase();
     const dn=s(m.dni).replace(/\D/g,'');o.dni=dn.length===8?dn:dn;let bad=dn&&dn.length!==8;
