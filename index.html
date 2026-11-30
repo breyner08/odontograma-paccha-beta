@@ -1255,7 +1255,7 @@ $('#capSave').onclick=()=>{
   const now=Date.now(),id=G.id||('c'+now.toString(36)+Math.random().toString(36).slice(2,7));
   const rec={_t:'capso',id,nombre:G.nombre.trim(),dni:G.dni||'',dir:G.dir||'',edad:+G.edad,sexo:G.sexo,grado:G.grado,instr:capCom()?(G.instr||''):'',apod:capMenor()?(G.apod||'').trim():'',colegio:G.colegio||'',toma:G.toma,fecha:G.fecha,raw:G.raw,resp:capDerive(G.raw).R,creado:G.creado||now,actualizado:now};
   pending[id]=JSON.parse(JSON.stringify(rec));LS.set(LSP+'pending',pending);
-  {let k=0;try{k=famSaltPropagate(rec)}catch(e){}if(k)setTimeout(()=>{const pm=$('#capPref');if(pm){pm.textContent='La respuesta de la sal (P14) se copió a '+k+' CAPSO de su familia que la tenían vacía.';pm.classList.remove('hide');setTimeout(()=>pm.classList.add('hide'),7000)}},50)}
+  {let k=0;try{k=famSaltPropagate(rec)}catch(e){}if(k)setTimeout(()=>{const pm=$('#capPref');if(pm){pm.textContent='Las respuestas del hogar (sal P14 y elección de pasta dental P16) se copiaron a '+k+' CAPSO de su familia que las tenían vacías.';pm.classList.remove('hide');setTimeout(()=>pm.classList.add('hide'),7000)}},50)}
   if(G._scan){try{aprLearnCap(G._scan,rec)}catch(e){}}
   $('#cScanMsg').classList.add('hide');const nm=rec.nombre;G=capNew();G.grado=rec.grado;G.colegio=rec.colegio;G.toma=rec.toma;G.fecha=rec.fecha;capMissShow=false;capConfirm=null;capPersist();capFill();
   $('#apodMsg').classList.add('hide');m.className='msg ok';m.textContent='CAPSO guardado: '+nm+'. Listo para la siguiente persona (se mantienen grado, colegio, toma y fecha).';m.classList.remove('hide');
@@ -1613,12 +1613,20 @@ function famSave(pdf,silent){
 /* sal de la familia: la respuesta del jefe (o cónyuge) vale para todo el hogar */
 function capOf(m,toma){const d=String(m.dni||'').replace(/\D/g,''),n=norm(m.nombre);const L=allCapso().filter(r=>(d.length===8&&r.dni===d)||norm(r.nombre)===n);return L.find(r=>r.toma===toma)||L.sort((a,b)=>(b.actualizado||0)-(a.actualizado||0))[0]||null}
 function famSalt(f,except,toma){const ord=[...f.miembros.filter(y=>y.rel==='1'),...f.miembros.filter(y=>y.rel==='2'),...f.miembros.filter(y=>!['1','2'].includes(y.rel)&&+famAge(y)>=18)];
-  for(const y of ord){if(!y.nombre||y===except)continue;const r=capOf(y,toma);if(!r||!r.raw)continue;const q=(r.raw.a||{}).q14||'',fl=r.raw.salFl;if(q||fl!=null)return{q14:q,salFl:fl,de:y.nombre+(y.rel==='1'?' (jefe de familia)':y.rel==='2'?' (cónyuge)':'')}}return null}
-function famSaltPropagate(rec){const q=((rec.raw||{}).a||{}).q14||'',fl=(rec.raw||{}).salFl;if(!q&&fl==null)return 0;const n=norm(rec.nombre);let k=0;
+  const lab=y=>y.nombre+(y.rel==='1'?' (jefe de familia)':y.rel==='2'?' (cónyuge)':'');const out={};
+  for(const y of ord){if(!y.nombre||y===except)continue;const r=capOf(y,toma);if(!r||!r.raw)continue;const a=r.raw.a||{};
+    if(!out.sal&&(a.q14||r.raw.salFl!=null))out.sal={q14:a.q14||'',salFl:r.raw.salFl,de:lab(y)};
+    if(!out.pasta&&a.q16)out.pasta={q16:a.q16,de:lab(y)}}
+  return out.sal||out.pasta?out:null}
+function famSaltPropagate(rec){const q=((rec.raw||{}).a||{}).q14||'',fl=(rec.raw||{}).salFl,q16=((rec.raw||{}).a||{}).q16||'';if(!q&&fl==null&&!q16)return 0;const n=norm(rec.nombre);let k=0;
   allFam().forEach(f=>{const me=(f.miembros||[]).find(y=>(rec.dni&&y.dni===rec.dni)||norm(y.nombre)===n);if(!me||!['1','2'].includes(me.rel))return;
-    if(me.rel==='2'&&f.miembros.some(y=>y.rel==='1'&&y!==me&&(()=>{const r=capOf(y,rec.toma);return r&&r.raw&&(((r.raw.a||{}).q14)||r.raw.salFl!=null)})()))return;
-    f.miembros.forEach(y=>{if(y===me||!y.nombre)return;const r=capOf(y,rec.toma);if(!r||r.toma!==rec.toma||!r.raw)return;const a=r.raw.a||{};if(a.q14||r.raw.salFl!=null)return;
-      const c=JSON.parse(JSON.stringify(r));c.raw.a=c.raw.a||{};if(q)c.raw.a.q14=q;if(fl!=null)c.raw.salFl=fl;c.resp=capDerive(c.raw).R;c.actualizado=Date.now();pending[c.id]=c;k++})});
+    const jefe=me.rel==='2'?f.miembros.find(y=>y.rel==='1'&&y!==me):null;const jr=jefe?capOf(jefe,rec.toma):null;const ja=jr&&jr.raw?(jr.raw.a||{}):{};
+    const doSal=(q||fl!=null)&&!(jr&&(ja.q14||jr.raw.salFl!=null)),doPas=!!q16&&!(jr&&ja.q16);if(!doSal&&!doPas)return;
+    f.miembros.forEach(y=>{if(y===me||!y.nombre)return;const r=capOf(y,rec.toma);if(!r||r.toma!==rec.toma||!r.raw)return;const a=r.raw.a||{};
+      const c=JSON.parse(JSON.stringify(r));c.raw.a=c.raw.a||{};let ch=false;
+      if(doSal&&!a.q14&&r.raw.salFl==null){if(q)c.raw.a.q14=q;if(fl!=null)c.raw.salFl=fl;ch=true}
+      if(doPas&&!a.q16){c.raw.a.q16=q16;ch=true}
+      if(!ch)return;c.resp=capDerive(c.raw).R;c.actualizado=Date.now();pending[c.id]=c;k++})});
   if(k){LS.set(LSP+'pending',pending);flush()}return k}
 function famGo(kind,i){
   const f=FAM,m=f.miembros[i];if(!m||!m.nombre)return;
@@ -1627,7 +1635,10 @@ function famGo(kind,i){
   const ed=famAge(m);
   if(kind==='odo'){pendOdo(x);if(F.nombre!==m.nombre)return;if(f.fecha)F.fecha=f.fecha;if(m.nac){const a=ageOf(m.nac,F.fecha);if(a!=null&&a>=0)F.edad=String(a)}if(!F.edad&&ed)F.edad=ed;if(m.col!=='1'){F.grado='Comunidad / domicilio';F.colegio=''}if(!F.dir&&x.a)F.dir=x.a;if(!F.touched)F.pos=blankPos(F.dent,F.edad);persist();fillForm();return}
   pendCap(x);if(G.nombre!==m.nombre)return;if(f.fecha)G.fecha=f.fecha;if(m.nac){const a=ageOf(m.nac,G.fecha);if(a!=null&&a>=0)G.edad=String(a)}if(!G.edad&&ed)G.edad=ed;
-  {const S=famSalt(f,m,G.toma);if(S){G.raw=G.raw||{a:{}};G.raw.a=G.raw.a||{};if(S.q14&&!G.raw.a.q14)G.raw.a.q14=S.q14;if(S.salFl!=null&&G.raw.salFl==null)G.raw.salFl=S.salFl;const pm=$('#capPref');if(pm){pm.textContent='P14 (sal): se copió la respuesta de '+S.de+(S.q14?' — «'+S.q14+'»':'')+'.';pm.classList.remove('hide');setTimeout(()=>pm.classList.add('hide'),7000)}}}
+  {const S=famSalt(f,m,G.toma);if(S){G.raw=G.raw||{a:{}};G.raw.a=G.raw.a||{};const T=[];
+    if(S.sal){if(S.sal.q14&&!G.raw.a.q14)G.raw.a.q14=S.sal.q14;if(S.sal.salFl!=null&&G.raw.salFl==null)G.raw.salFl=S.sal.salFl;T.push('P14 (sal) de '+S.sal.de+(S.sal.q14?' — «'+S.sal.q14+'»':''))}
+    if(S.pasta){if(!G.raw.a.q16)G.raw.a.q16=S.pasta.q16;T.push('P16 (elección de pasta dental) de '+S.pasta.de+' — «'+S.pasta.q16+'»')}
+    const pm=$('#capPref');if(pm&&T.length){pm.textContent='Se copió la respuesta del hogar: '+T.join('; ')+'.';pm.classList.remove('hide');setTimeout(()=>pm.classList.add('hide'),8000)}}}
   if(m.col!=='1'){G.grado='Comunidad / domicilio';G.colegio=''}
   const IM={'1':'Sin instrucción','2':'Primaria incompleta','3':'Primaria completa','4':'Secundaria incompleta','5':'Secundaria completa'};if(IM[m.instr]&&!G.instr)G.instr=IM[m.instr];
   if(+G.edad<12&&!G.apod){const a=f.miembros.find(y=>y.rel==='2'&&y.nombre)||f.miembros.find(y=>y.rel==='1'&&y.nombre);if(a&&a!==m)G.apod=a.nombre}
