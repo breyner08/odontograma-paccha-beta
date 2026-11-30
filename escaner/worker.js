@@ -122,7 +122,7 @@ async function texto(body, env, origin) {
   const prompt = typeof body.prompt === "string" ? body.prompt.slice(0, 60000) : "";
   if (!prompt) return json({ error: "Falta el texto" }, 400, origin);
   const sys = typeof body.system === "string" ? body.system.slice(0, 30000) : "";
-  const tools = body.web ? [{ type: "web_search_20250305", name: "web_search", max_uses: Math.min(8, +body.web || 5), user_location: { type: "approximate", country: "PE", region: "Piura", city: "Chulucanas", timezone: "America/Lima" } }] : undefined;
+  const tools = body.web ? [{ type: "web_search_20250305", name: "web_search", max_uses: Math.min(8, +body.web || 5) }] : undefined;
   const msgs = [{ role: "user", content: prompt }];
   let out = null, uso = null;
   for (let i = 0; i < 4; i++) {
