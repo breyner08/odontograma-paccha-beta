@@ -212,6 +212,7 @@ table.t td:last-child{text-align:right;font-weight:600}
   <div class="card" id="famL">
     <h2>Censo de habitantes · grupos familiares</h2>
     <div class="row" style="gap:8px"><button class="btn pri" id="famNewB">＋ Nueva familia</button><input id="famQ" placeholder="Buscar por nombre, comunidad o calle" style="flex:1;min-width:180px"></div>
+    <div class="cenScanW hide" style="margin:8px 0"><button class="btn sm cenScanB" data-cscan="1">📷 Escanear censo (2 hojas)</button> <span class="muted" style="font-size:12px">Solo con internet · llena la familia sin guardarla</span></div><input type="file" id="cenFile" accept="image/*" multiple class="hide">
     <div class="muted" id="famSum" style="font-size:13px;margin-top:8px"></div>
     <div id="famList" style="margin-top:6px"></div>
   </div>
@@ -1522,7 +1523,7 @@ function famAge(m){const a=m.nac?ageOf(m.nac,FAM&&FAM.fecha||today()):null;retur
 function renderFam(){
   const L=$('#famL'),E=$('#famE');if(!L)return;
   L.classList.toggle('hide',famOpen);E.classList.toggle('hide',!famOpen);
-  if(famOpen){if(!FAM)FAM=famNew();famEditor();return}
+  cenScanUI();if(famOpen){if(!FAM)FAM=famNew();famEditor();return}
   const S=regSets(),q=norm($('#famQ').value);
   const all=allFam().sort((a,b)=>(+a.num||0)-(+b.num||0));
   const nh=all.reduce((a,f)=>a+(f.miembros||[]).filter(m=>m.nombre).length,0);
@@ -1543,11 +1544,12 @@ function renderFam(){
 function famEditor(){
   const f=FAM,S=regSets(),E=$('#famE');
   let h='<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Familia N.º '+esc(f.num)+(f.id?'':' <span class="badge">nueva</span>')+'</h2><button class="btn sm" id="famBack">← Lista de familias</button></div>';
+  h+='<div class="cenScanW hide" style="margin:8px 0"><button class="btn sm cenScanB" data-cscan="0">📷 Escanear censo (2 hojas)</button> <span class="muted" style="font-size:12px">Solo con internet · llena la familia sin guardarla</span></div><div id="cenStep" class="row hide" style="gap:8px;margin:6px 0"><button class="btn sm pri" id="cenS2">📷 Hoja 2</button><button class="btn sm" id="cenSGo">Leer solo la hoja 1</button><button class="btn sm" id="cenSX">Cancelar</button></div><div id="famScanMsg" class="msg hide"></div>';
   h+='<div class="grid" style="margin-top:10px"><label class="f">Alumno<input data-fk="alumno" value="'+esc(f.alumno||'')+'"></label><label class="f">Fecha de encuesta<input id="famFecha" data-fk="fechaT" inputmode="numeric" placeholder="DD/MM/AAAA" value="'+esc(toDMY(f.fecha))+'"></label><label class="f">Comunidad<input data-fk="comunidad" value="'+esc(f.comunidad||'')+'" placeholder="Caserío / sector"></label><label class="f">Calle N.º<input data-fk="calle" value="'+esc(f.calle||'')+'"></label></div>';
   h+='<h2 style="margin-top:16px">Integrantes</h2><div class="muted" style="font-size:13px;margin-bottom:6px">Escribe el nombre o DNI: si la persona está en el padrón o ya tiene registros, se completan sus datos. Los botones de cada integrante abren su odontograma o su CAPSO.</div>';
   f.miembros.forEach((m,i)=>{const ed=famAge(m);const fem=m.sexo==='0',adulto=ed===''||+ed>=10;const od=S.odo(m),cp=S.cap(m);
     const sel=(k,L,lab,w)=>'<label class="f"'+(w?' style="'+w+'"':'')+'>'+lab+'<select data-m="'+i+'" data-k="'+k+'">'+optH(L,m[k])+'</select></label>';
-    h+='<div class="card" style="padding:10px;margin:8px 0;box-shadow:none;border:1px solid var(--bd)">';
+    const flag=cenScanFlag&&cenScanFlag.T.includes(i);h+='<div class="card'+(flag?' scanq':'')+'" style="padding:10px;margin:8px 0;box-shadow:none;border:1px solid '+(flag?'#f59e0b':'var(--bd)')+'">';
     h+='<div class="row" style="justify-content:space-between;align-items:center;gap:6px"><b>'+(i+1)+'.</b><div class="row" style="gap:6px"><button class="btn sm'+(od?'':' pri')+'" data-go="odo" data-i="'+i+'"'+(m.nombre&&!od?'':' disabled')+'>'+(od?'✓ ':'')+'Odontograma</button><button class="btn sm'+(cp?'':' pri')+'" data-go="cap" data-i="'+i+'"'+(m.nombre&&!cp?'':' disabled')+'>'+(cp?'✓ ':'')+'CAPSO</button><button class="btn sm" data-del="'+i+'" title="Quitar integrante">✕</button></div></div>';
     h+='<div class="grid" style="margin-top:6px"><label class="f" style="grid-column:1/-1;position:relative">Nombres y apellidos<input data-m="'+i+'" data-k="nombre" value="'+esc(m.nombre)+'" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Nombre completo o DNI"><div class="sug hide" data-sug="'+i+'"></div></label>';
     h+='<label class="f">N.º DNI<input data-m="'+i+'" data-k="dni" inputmode="numeric" maxlength="8" value="'+esc(m.dni)+'"></label><label class="f">Código SIS<input data-m="'+i+'" data-k="sis" value="'+esc(m.sis)+'"></label>';
@@ -1584,6 +1586,8 @@ function famEditor(){
   E.querySelectorAll('[data-arr]').forEach(el=>el.addEventListener('input',()=>{f[el.dataset.arr][+el.dataset.j]=el.value;famPersist()}));
   E.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const i=+b.dataset.del;const m=f.miembros[i];if(m.nombre&&!confirm('¿Quitar a '+m.nombre+' de esta familia? (No borra su odontograma ni su CAPSO)'))return;f.miembros.splice(i,1);if(!f.miembros.length)f.miembros.push(famMem());famPersist();famEditor()});
   E.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>famGo(b.dataset.go,+b.dataset.i));
+  {const pm=window.__cenMsg;if(pm){const m=$('#famScanMsg');m.className=pm.c;m.innerHTML=pm.h;m.classList.toggle('hide',pm.hid)}}
+  E.querySelectorAll('[data-cscan]').forEach(b=>b.onclick=()=>cenScanStart(false));$('#cenS2').onclick=()=>{$('#cenFile').value='';$('#cenFile').click()};$('#cenSGo').onclick=()=>cenScanRun();$('#cenSX').onclick=()=>{cenImgs=[];cenScanMsg('')};cenScanUI();
   $('#famAdd').onclick=()=>{f.miembros.push(famMem());famPersist();famEditor();const c=E.querySelectorAll('[data-k="nombre"]');c[c.length-1].focus()};
   $('#famBack').onclick=()=>{const dirty=JSON.stringify(f)!==JSON.stringify(f.id?allFam().find(x=>x.id===f.id)||{}:famNew());if(f.miembros.some(m=>m.nombre)&&!f.id&&!confirm('Esta familia aún no se guardó. ¿Volver a la lista de todos modos? (El borrador se conserva)'))return;famOpen=false;famPersist();renderFam()};
   $('#famSave').onclick=()=>famSave(false);$('#famSavePdf').onclick=()=>famSave(true);
@@ -1598,7 +1602,7 @@ function famSave(pdf,silent){
   M.forEach(m=>{const a=famAge(m);if(a!=='')m.edad=a});
   const rec=JSON.parse(JSON.stringify({_t:'censo',id,num:f.num,alumno:f.alumno||'',fecha:f.fecha||today(),comunidad:f.comunidad||'',calle:f.calle||'',miembros:M,viv:f.viv||{},enf:f.enf,mue:f.mue,obs:f.obs||'',creado:(allFam().find(x=>x.id===id)||{}).creado||now,actualizado:now}));
   pending[id]=rec;LS.set(LSP+'pending',pending);f.id=id;famPersist();flush();updatePill();
-  if(silent)return rec;
+  if(silent)return rec;cenScanFlag=null;window.__cenMsg=null;
   const sinJefe=!M.some(m=>m.rel==='1');
   famEditor();famMsg('Familia N.º '+esc(f.num)+' guardada ('+M.length+' integrante'+(M.length===1?'':'s')+').'+(sinJefe?' Ojo: nadie está marcado como «1. Jefe».':''),!sinJefe);
   if(pdf)openPDF(rec,'censo');return rec}
@@ -1615,6 +1619,87 @@ function famGo(kind,i){
   capPersist();capFill();if(window.__capRefresh)window.__capRefresh()}
 $('#famNewB').onclick=()=>{if(FAM&&!FAM.id&&FAM.miembros.some(m=>m.nombre)&&!confirm('Hay una familia nueva sin guardar. ¿Descartarla y empezar otra?')){famOpen=true;famPersist();renderFam();return}FAM=famNew();famOpen=true;famPersist();renderFam();window.scrollTo(0,0)};
 $('#famQ').oninput=renderFam;
+document.querySelector('#famL [data-cscan]').onclick=()=>cenScanStart(true);
+
+/* ---- escáner del censo familiar (solo con internet) ---- */
+const CEN_PROMPT=`Eres un asistente que transcribe fichas de CENSO DE HABITANTES en papel (Universidad Peruana Cayetano Heredia, Departamento Académico de Odontología Social, Internado de Odontología Social) llenadas a mano por un interno durante una visita domiciliaria. Recibirás una o dos fotos: la hoja «CENSO DE HABITANTES» y la hoja «CONDICIONES DE VIVIENDA / MORBI-MORTALIDAD». Transcribe EXACTAMENTE lo escrito; no inventes datos. Si algo está vacío deja "". Si algo es ilegible o dudoso pon tu mejor lectura, marca duda=true en ese integrante o agrega el nombre del campo a "dudas".
+
+HOJA 1 · CENSO DE HABITANTES. Encabezado: Alumno, Fecha de encuesta, Comunidad, Calle Nº. Tabla de hasta 12 filas (una por integrante) con columnas:
+- Nº · NOMBRES Y APELLIDOS
+- Acude Servicio de Salud: 0 No, 1 Sí → acude
+- NRO. DNI → dni (solo dígitos) · CÓDIGO SIS → sis
+- RELACIÓN CON JEFE DE FAMILIA: 1 Jefe, 2 Cónyuge, 3 Hijo(a), 4 Hijastro, 5 Yerno/nuera, 6 Nieto(a), 7 Padre/Madre, 8 Suegro(a), 9 Hermano(a), 10 Otro pariente, 11 Ningún parentesco → relacion
+- FECHA DE NACIMIENTO (día, mes, año) → DD/MM/AAAA · EDAD (años cumplidos)
+- SEXO: 0 Femenino, 1 Masculino
+- ESTADO CIVIL: 1 Soltero, 2 Casado, 3 Viudo, 4 Separado, 5 Divorciado, 6 Conviviente, 9 No aplicable
+- EN CASO DE SER GESTANTE: 0 No, 1 Sí, 2 Sí con control → gestante; si anotaron meses de gestación → meses_gestacion
+- GRADO DE INSTRUCCIÓN: 1 Analfabeto, 2 Primaria incompleta, 3 Primaria completa, 4 Secundaria incompleta, 5 Secundaria completa, 6 Superior incompleta, 7 Superior completa, 9 No aplicable
+- Asiste al Colegio: 0 No, 1 Sí
+- CONDICIÓN LABORAL: 1 Estable, 2 Eventual, 3 Desocupado, 4 Jubilado, 9 No aplicable
+- OCUPACIÓN: 1 Desempleado, 2 Ama de casa, 3 Estudiante, 4 Empleado, 5 Obrero, 6 Trabajador independiente, 7 Agricultor, 8 Ganadero, 9 No aplicable, 10 Otro → si es 10 o escribieron una ocupación que no está en la lista, ocupacion "10" y el texto en ocupacion_otro.
+Todas las columnas codificadas deben devolverse como el NÚMERO del código (texto, p. ej. "3"). Si en la casilla escribieron la palabra en vez del número (p. ej. «hijo», «F», «M», «sí»), conviértela al código correspondiente. Devuelve solo las filas que tienen algo escrito, en orden.
+
+HOJA 2 · CONDICIONES DE VIVIENDA (una fila de códigos):
+tenencia (1 Alquilada, 2 Propia, 3 Guardianía, 4 Prestada); habitaciones (número); material de techos y paredes (1 Noble, 2 Madera, 3 Adobe, 4 Estera, 5 Plástico); alumbrado (1 Electricidad, 2 Lamparín, 3 Vela, 4 Otro, 5 No usa); agua: abastecimiento (1 Red pública, 2 Pilón, 3 Camión cisterna, 4 Pozo ciego); almacenamiento de agua (1 Tanque, 2 Cilindro, 3 Bidón o balde, 4 Otro); basura (1 Camión recolector, 2 Triciclo, 3 Campo abierto, 4 Quema, 5 Entierra, 6 Otro); excretas (1 Red pública, 2 Letrina o silo, 3 Campo abierto, 4 Otro). Si es «Otro» y especificaron, pon el texto en el campo *_otro.
+MORBI-MORTALIDAD: hasta 5 «Enfermedades reportadas en su familia en el último año» → enfermedades; hasta 5 «Causas de muerte en su familia desde que se mudó a la zona» → muertes.
+Si falta una de las hojas, deja esos campos vacíos y dilo en "nota". Fechas en formato DD/MM/AAAA.`;
+const CENS_SCHEMA=(()=>{const S={type:'string'};const mem={};['nombre','acude','dni','sis','relacion','fecha_nacimiento','edad','sexo','estado_civil','gestante','meses_gestacion','instruccion','asiste_colegio','condicion_laboral','ocupacion','ocupacion_otro'].forEach(k=>mem[k]=S);mem.duda={type:'boolean'};
+  const viv={};['tenencia','habitaciones','material','alumbrado','alumbrado_otro','agua','almacenamiento','almacenamiento_otro','basura','basura_otro','excretas','excretas_otro'].forEach(k=>viv[k]=S);
+  const P={alumno:S,fecha_encuesta:S,comunidad:S,calle:S,integrantes:{type:'array',items:{type:'object',properties:mem,required:Object.keys(mem),additionalProperties:false}},
+    vivienda:{type:'object',properties:viv,required:Object.keys(viv),additionalProperties:false},enfermedades:{type:'array',items:S},muertes:{type:'array',items:S},dudas:{type:'array',items:S},nota:S};
+  return{type:'object',properties:P,required:Object.keys(P),additionalProperties:false}})();
+function cenScanApply(d,base){
+  const s=x=>String(x==null?'':x).trim(),Q=new Set((d.dudas||[]).map(x=>s(x).toLowerCase())),T=[];
+  const code=(v,L)=>{v=s(v).replace(/\.$/,'');return L.some(([c])=>c===v)?v:''};
+  const f=base;f.alumno=s(d.alumno)||f.alumno;const fe=toISO(s(d.fecha_encuesta));if(fe)f.fecha=fe;else if(s(d.fecha_encuesta))Q.add('fecha');
+  if(s(d.comunidad))f.comunidad=s(d.comunidad);if(s(d.calle))f.calle=s(d.calle);
+  f.miembros=(d.integrantes||[]).filter(m=>s(m.nombre)).map((m,i)=>{const o=famMem();o.nombre=s(m.nombre).replace(/\s+/g,' ').toUpperCase();
+    const dn=s(m.dni).replace(/\D/g,'');o.dni=dn.length===8?dn:dn;let bad=dn&&dn.length!==8;
+    o.sis=s(m.sis);o.acude=code(m.acude,CEN.sn);o.rel=code(m.relacion,CEN.rel);o.nac=toISO(s(m.fecha_nacimiento))||'';if(s(m.fecha_nacimiento)&&!o.nac)bad=true;
+    const e=parseInt(s(m.edad),10);const ec=o.nac?ageOf(o.nac,f.fecha||today()):null;o.edad=ec!=null&&ec>=0?String(ec):(e>=0&&e<=120?String(e):'');if(ec!=null&&e>=0&&Math.abs(ec-e)>1)bad=true;
+    o.sexo=code(m.sexo,CEN.sexo);o.civil=code(m.estado_civil,CEN.civil);o.gest=o.sexo==='0'?code(m.gestante,CEN.gest):'';o.gestM=o.gest&&o.gest!=='0'?(parseInt(s(m.meses_gestacion),10)||'')+'':'';
+    o.instr=code(m.instruccion,CEN.instr);o.col=code(m.asiste_colegio,CEN.sn);o.lab=code(m.condicion_laboral,CEN.lab);o.ocu=code(m.ocupacion,CEN.ocu);o.ocuO=o.ocu==='10'?s(m.ocupacion_otro):'';
+    ['acude','relacion','sexo','estado_civil','instruccion','asiste_colegio','condicion_laboral','ocupacion'].forEach(k=>{if(s(m[k])&&!code(m[k],{acude:CEN.sn,relacion:CEN.rel,sexo:CEN.sexo,estado_civil:CEN.civil,instruccion:CEN.instr,asiste_colegio:CEN.sn,condicion_laboral:CEN.lab,ocupacion:CEN.ocu}[k]))bad=true});
+    if(m.duda||bad)T.push(i);return o});
+  if(!f.miembros.length)f.miembros=[famMem()];
+  const V=d.vivienda||{},map={tenencia:'tenencia',habitaciones:'hab',material:'material',alumbrado:'alumbrado',agua:'agua',almacenamiento:'almac',basura:'basura',excretas:'excretas'};f.viv=f.viv||{};
+  Object.entries(map).forEach(([a,k])=>{const fd=VIVF.find(x=>x.k===k);const v=s(V[a]);if(!v)return;if(fd.num){const n=parseInt(v,10);if(n>=0)f.viv[k]=String(n);else Q.add('vivienda')}else{const c=code(v,fd.o);if(c){f.viv[k]=c;if(fd.otro&&c===fd.otro&&s(V[a+'_otro']))f.viv[k+'O']=s(V[a+'_otro'])}else Q.add('vivienda')}});
+  const five=a=>{const L=(Array.isArray(a)?a:[]).map(s).filter(Boolean).slice(0,5);while(L.length<5)L.push('');return L};
+  if((d.enfermedades||[]).length)f.enf=five(d.enfermedades);if((d.muertes||[]).length)f.mue=five(d.muertes);
+  return{f,Q:[...Q],T}}
+let cenImgs=[],cenScanFlag=null;
+function cenScanOn(){return!!(SCAN_URL&&navigator.onLine&&auth.currentUser)}
+function cenScanUI(){const on=cenScanOn();document.querySelectorAll('.cenScanW').forEach(e=>e.classList.toggle('hide',!on))}
+setTimeout(()=>{addEventListener('online',cenScanUI);addEventListener('offline',cenScanUI);onAuthStateChanged(auth,cenScanUI)},0);
+function cenScanStart(fromList){if(scanBusy)return;if(!navigator.onLine){alert('El escáner necesita internet.');return}
+  if(fromList){if(FAM&&!FAM.id&&FAM.miembros.some(m=>m.nombre)&&!confirm('Hay una familia nueva sin guardar. ¿Descartarla y escanear otra?'))return;FAM=famNew();famOpen=true;famPersist();renderFam()}
+  else if(FAM.miembros.some(m=>m.nombre)&&!confirm('Lo que está en esta familia se reemplazará por lo que se lea de las hojas. ¿Continuar?'))return;
+  cenImgs=[];cenScanMsg('Toma la foto de la <b>hoja 1 (Censo de habitantes)</b>, o elige las dos fotos juntas desde la galería.',true);$('#cenFile').value='';$('#cenFile').click()}
+function cenScanMsg(t,ok,step){window.__cenMsg={c:'msg'+(ok?' ok':''),h:t,hid:!t};const m=$('#famScanMsg');if(!m)return;m.className='msg'+(ok?' ok':'');m.innerHTML=t;m.classList.toggle('hide',!t);const st=$('#cenStep');if(st)st.classList.toggle('hide',!step)}
+$('#cenFile').onchange=e=>{const f=[...e.target.files];if(!f.length)return;cenImgs.push(...f);cenImgs=cenImgs.slice(0,2);
+  if(cenImgs.length>=2)cenScanRun();else cenScanMsg('Hoja 1 lista. Ahora toma la foto de la <b>hoja 2 (Condiciones de vivienda)</b>.',true,true)};
+async function cenScanRun(){if(scanBusy||!cenImgs.length)return;scanBusy=true;
+  cenScanMsg('Leyendo el censo ('+cenImgs.length+' hoja'+(cenImgs.length>1?'s':'')+')… suele tardar entre 30 y 90 segundos. No cierres la app.',true);
+  document.querySelectorAll('.cenScanB').forEach(b=>{b.disabled=true;b.textContent='Leyendo…'});
+  try{const out=await scanSend(cenImgs,{system:CEN_PROMPT,schema:CENS_SCHEMA});
+    const base=FAM?JSON.parse(JSON.stringify(FAM)):famNew();const {f,Q,T}=cenScanApply(out.data||{},base);
+    FAM=f;famOpen=true;cenScanFlag={T,Q};famPersist();renderFam();
+    const n=f.miembros.filter(m=>m.nombre).length;
+    const falt=[];f.miembros.filter(m=>m.nombre).forEach((m,i)=>{const L=[];if(!m.rel)L.push('relación');if(!m.sexo)L.push('sexo');if(!m.edad&&!m.nac)L.push('edad');if(L.length)falt.push((i+1)+' ('+L.join(', ')+')')});
+    const vf=VIVF.filter(v=>!(f.viv||{})[v.k]).map(v=>v.k==='hab'?'habitaciones':v.k==='almac'?'almacenamiento de agua':v.k);
+    const jefe=f.miembros.some(m=>m.rel==='1');
+    const complete=n>0&&!T.length&&!Q.length&&!falt.length&&!vf.length&&jefe&&!(out.data&&out.data.nota);
+    if(complete){cenScanFlag=null;const rec=famSave(true);if(rec){cenScanMsg('<b>Censo leído completo y sin dudas: Familia N.º '+esc(f.num)+' guardada automáticamente ('+n+' integrante'+(n===1?'':'s')+').</b> Igual dale una mirada al PDF.',true);famEditor();return}}
+    let t='<b>Censo leído: '+n+' integrante'+(n===1?'':'s')+'. No se guardó automáticamente porque falta o hay algo dudoso.</b> Revísalo y guarda.';
+    if(falt.length)t+='<br>Faltan datos de los integrantes '+esc(falt.join('; '))+'.';
+    if(vf.length)t+='<br>Vivienda sin dato: '+esc(vf.join(', '))+'.';
+    if(T.length)t+='<br>Revisa los integrantes '+T.map(i=>i+1).join(', ')+' (marcados en naranja).';
+    if(Q.length)t+='<br>Lectura dudosa: '+esc(Q.join(', '))+'.';
+    if(!f.miembros.some(m=>m.rel==='1'))t+='<br>Nadie quedó como «1. Jefe»: revisa la columna de relación.';
+    if(out.data&&out.data.nota)t+='<br>Nota: '+esc(out.data.nota);
+    cenScanMsg(t,!T.length&&!Q.length);window.scrollTo(0,0)}
+  catch(err){cenScanMsg(err&&err.name==='AbortError'?'La lectura tardó demasiado. Revisa la señal e intenta de nuevo.':'No se pudo leer el censo: '+esc(err&&err.message||'error')+'. La familia no se modificó.')}
+  finally{scanBusy=false;cenImgs=[];document.querySelectorAll('.cenScanB').forEach(b=>{b.disabled=false;b.textContent='📷 Escanear censo (2 hojas)'})}}
 
 /* ---- PDF del censo (formato UPCH: Censo de habitantes + Vivienda y salud) ---- */
 function wrapT(str,size,maxw,b){const out=[];String(str||'').split('\n').forEach(par=>{let line='';par.split(/\s+/).filter(Boolean).forEach(w=>{const t=line?line+' '+w:w;if(!line||tw(t,size,b)<=maxw)line=t;else{out.push(line);line=w}});if(line)out.push(line)});return out}
