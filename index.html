@@ -883,7 +883,7 @@ function mxProm(L){const rows=[[],[undefined,{v:'TOTAL DIAGNOSTICO EPIDEMIOLOGIC
     /* COUNTIF no admite varios rangos: con varios grupos se suman */
     const cf=k=>rng.map(([a,b])=>'COUNTIF(C'+a+':C'+b+','+k+')').join('+');rows[R-1][2].f=cf(0);rows[R][2].f=cf(1)};
   G.forEach(g=>{const set=L.filter(o=>mxAge(o)===g).sort((a,b)=>(a.edad==null?999:a.edad)-(b.edad==null?999:b.edad)||a.r.nombre.localeCompare(b.r.nombre));const a=rows.length+1;
-    set.forEach((o,i)=>{const R=rows.length+1;const v=vec(o);rows.push([o.n,o.r.nombre,mxSexo12(o.r.sexo),o.edad==null?'':o.edad,{v:v[0],s:'num1'},v[1],v[2],v[3],{f:'SUM(F'+R+':H'+R+')',v:v[4]},v[5],v[6],v[7],{f:'SUM(J'+R+':L'+R+')',v:v[8]},i+1,i===set.length-1?{v:'total',s:'note'}:undefined])});
+    set.forEach((o,i)=>{const R=rows.length+1;const v=vec(o);rows.push([i+1,o.r.nombre,mxSexo12(o.r.sexo),o.edad==null?'':o.edad,{v:v[0],s:'num1'},v[1],v[2],v[3],{f:'SUM(F'+R+':H'+R+')',v:v[4]},v[5],v[6],v[7],{f:'SUM(J'+R+':L'+R+')',v:v[8]},i+1,i===set.length-1?{v:'total',s:'note'}:undefined])});
     const b=rows.length;spans.push([a,b]);sumRows(first?'CUENTA':null,set,[[a,b]],set.length);first=false});
   if(G.length>1){rows.push([]);sumRows('TOTAL GENERAL',L,spans,L.length)}
   /* copia de la base epidemiológica a la derecha (columnas Q–AF), como en la matriz de referencia */
