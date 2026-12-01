@@ -867,7 +867,7 @@ function mxEpi(L){const H=['Interno','Sede','Comunidad','Grado y sección','N°'
       ...(o.P?[o.p.C,o.p.P,o.p.O,{f:'SUM(M'+R+':O'+R+')',v:o.p.C+o.p.P+o.p.O}]:['','','','']),...(o.D?[o.d.C,o.d.P,o.d.O,{f:'SUM(Q'+R+':S'+R+')',v:o.d.C+o.d.P+o.d.O}]:['','','','']),r.obs||'',{v:mxIHO(o.t1),s:'num'},{v:mxIHO(o.t2),s:'num'}])});
   if(0)rows.push([],[undefined,undefined,undefined,undefined,undefined,{v:'Sexo: 1 = femenino, 2 = masculino. IHO = IHO-S (placa blanda + placa calcificada, Greene y Vermillion); en los controles la placa calcificada se registró como 0 (profilaxis y destartraje en el P.S. I-3 Paccha). CPOD en dentición permanente o mixta; ceod en decidua o mixta.',s:'note'}]);
   return{name:'BD EPIDEMIOLOGICAS',rows,merges,freeze:3,heights:{2:30},cols:[22,10,30,22,5,38,6,6,12,12,6,7,5,5,5,6,5,5,5,6,22,10,8]}}
-function mxHoja1(L){const rows=[['Paciente','IHO Diagnóstico','Suma Sextantes','IHO 1 (Control 1)','Suma Sextantes','IHO 2 (Control 2)','Suma Sextantes','Evolución Final'].map(h=>({v:h,s:'hd'}))];
+function mxHoja1(L){L=[...L].sort((a,b)=>a.n-b.n);const rows=[['Paciente','IHO Diagnóstico','Suma Sextantes','IHO 1 (Control 1)','Suma Sextantes','IHO 2 (Control 2)','Suma Sextantes','Evolución Final'].map(h=>({v:h,s:'hd'}))];
   L.forEach(o=>{const v0=mxIHO(o.t0),v1=mxIHO(o.t1),v2=mxIHO(o.t2);const last=v2!==''?v2:v1;const ev=v0===''?'Sin IHO de diagnóstico':last===''?'Sin control':last<v0?'Mejoró':last>v0?'Empeoró / Recaída':'Se mantuvo';
     rows.push([o.n,{v:v0,s:'num'},mxSext(o.t0),{v:v1,s:'num'},mxSext(o.t1),{v:v2,s:'num'},mxSext(o.t2),ev])});
   if(0)rows.push([],[{v:'Paciente = N° de la hoja prom.d_e. Suma de sextantes = placa blanda + calcificada de cada sextante; IHO = suma ÷ sextantes registrados.',s:'note'}]);
@@ -1007,7 +1007,9 @@ function mxHoja2(L){const H=['Apellidos y Nombres','Sexo','Fecha de Nacimiento',
         ...(o.P?[o.p.C,o.p.P,o.p.O,{f:'SUM(G'+R+':I'+R+')',v:o.p.C+o.p.P+o.p.O}]:['','','','']),...(o.D?[o.d.C,o.d.P,o.d.O,{f:'SUM(K'+R+':M'+R+')',v:o.d.C+o.d.P+o.d.O}]:['','','','']),r.obs||'',{v:mxIHO(o.t1),s:'num'}])});
     const b=rows.length;const v1=set.map(o=>mxIHO(o.t1)).filter(v=>v!=='');rows[a-1][16]={v:'prom',s:'bold'};if(rows[a])rows[a][16]={f:'IFERROR(AVERAGE(P'+a+':P'+b+'),"")',v:v1.length?st(v1).m:'',s:'num'};else rows.push([...Array(16)].map(()=>undefined).concat([{f:'IFERROR(AVERAGE(P'+a+':P'+b+'),"")',v:v1.length?st(v1).m:'',s:'num'}]))});
   return{name:'Hoja2',rows,freeze:1,cols:[38,6,12,12,6,7,5,5,5,6,5,5,5,6,20,10,9]}}
-async function matrizIOS(){const L=mxPersons();const tomas=CAP_TOMAS.filter((t,i)=>i===0||allCapso().some(r=>r.toma===t));
+/* numeración de personas: 1, 2, 3… en el orden de prom.d_e (grupos de edad ascendentes, luego edad y nombre); Hoja1 usa el mismo número */
+const mxOrd=(a,b)=>mxAgeOrd(mxAge(a))-mxAgeOrd(mxAge(b))||(a.edad==null?999:a.edad)-(b.edad==null?999:b.edad)||a.r.nombre.localeCompare(b.r.nombre);
+async function matrizIOS(){const L=mxPersons();[...L].sort(mxOrd).forEach((o,i)=>o.n=i+1);const tomas=CAP_TOMAS.filter((t,i)=>i===0||allCapso().some(r=>r.toma===t));
   const c1=mxCapSheet(tomas[0],'BD CAPSO 1');c1.n=mxCapRows(tomas[0]).length;const sh=[mxEpi(L),mxHoja1(L),mxProm(L),mxCpod(L),c1,mxGraf(c1),mxClave()];if(allFam().length)sh.push(mxCenso());
   tomas.slice(1).forEach(t=>sh.push(mxCapSheet(t,'BD CAPSO '+(CAP_TOMAS.indexOf(t)+1))));sh.push(mxHoja2(L));return xlsxMake(sh)}
 
