@@ -935,10 +935,17 @@ function mxCapSheet(toma,name){const L=mxCapRows(toma);const H=MX_CAPH;const row
   const evalF=f=>{let m;if((m=f.match(/^COUNTIF\(([A-Z]+)2:\1(\d+),(-?\d+)\)$/))){const c=ci(m[1]),k=+m[3];let s=0;for(let R=2;R<=+m[2];R++)if(val(c,R)===k)s++;return s}
     if((m=f.match(/^SUM\(([A-Z]+)(\d+):\1(\d+)\)$/))){const c=ci(m[1]);let s=0;for(let R=+m[2];R<=+m[3];R++){const v=val(c,R);if(typeof v==='number')s+=v}return s}
     if((m=f.match(/^([A-Z]+)(\d+)\/([A-Z]+)(\d+)\*100$/))){const a=val(ci(m[1]),+m[2]),b=val(ci(m[3]),+m[4]);return typeof a==='number'&&typeof b==='number'&&b?a/b*100:''}return''};
-  if(n)MX_SUMT.forEach(([dr,col,v])=>{const R=base+dr;while(rows.length<R)rows.push([]);const row=rows[R-1];
+  if(n)MX_SUMT.forEach(([dr,col,v])=>{if(col==='AN'||col==='AO')return;const R=base+dr;while(rows.length<R)rows.push([]);const row=rows[R-1];
     if(typeof v==='string'&&v[0]==='='){let f=v.slice(1).replace(/\{([^}]+)\}/g,(m,h)=>{const c=xCol(H.indexOf(h));return c+'2:'+c+last}).replace(/\[([A-Z]+):(-?\d+)\]/g,(m,c,o)=>(dr===2&&/^[A-M]$/.test(c)&&+o===3?'E':c)+(base+ +o));
       const x=evalF(f);row[ci(col)]={f:/\*100$/.test(f)?'IFERROR('+f+',"")':f,v:x,s:/\*100$/.test(f)?'num1':'cc'}}
     else row[ci(col)]=col==='E'&&dr===3?{v:n,s:'bold'}:{v,s:typeof v==='number'?'cc':'bold'}});
+  /* p13 (veces que se cepilla al día): 0, 1, 2, 3 y 4 o más */
+  if(n){const cL=ci('AN'),cO=ci('AO'),C=xCol(H.indexOf('p13')),rng=C+'2:'+C+last;const K=[0,1,2,3,'4+'];const put=(dr,c,v)=>{const R=base+dr;while(rows.length<R)rows.push([]);rows[R-1][c]=v};
+    const cnt=k=>L.filter(r=>{const v=mxCapVal(r,'p13');return k==='4+'?typeof v==='number'&&v>=4:v===k}).length;const tot=K.reduce((s,k)=>s+cnt(k),0);
+    put(0,cL,{v:'CONTAR',s:'bold'});K.forEach((k,i)=>{put(1+i,cL,{v:k,s:'cc'});put(1+i,cO,{f:k==='4+'?'COUNTIF('+rng+',">=4")':'COUNTIF('+rng+','+k+')',v:cnt(k),s:'cc'})});
+    put(6,cL,{v:'total',s:'bold'});put(6,cO,{f:'SUM(AO'+(base+1)+':AO'+(base+5)+')',v:tot,s:'bold'});put(7,cL,{v:'PORCENTAJE',s:'bold'});
+    K.forEach((k,i)=>{put(8+i,cL,{v:k,s:'cc'});put(8+i,cO,{f:'IFERROR(AO'+(base+1+i)+'/AO'+(base+6)+'*100,"")',v:tot?cnt(k)/tot*100:'',s:'num1'})});
+    put(13,cL,{v:'total',s:'bold'});put(13,cO,{f:'SUM(AO'+(base+8)+':AO'+(base+12)+')',v:tot?100:'',s:'num1'})}
   return{name,rows,freeze:1,heights:{0:31},filter:'A1:'+xCol(H.length-1)+Math.max(2,n+1),cols:MX_CAPW,hidden:MX_CAPHID.map(ci)}}
 function mxGraf(tomas){const rows=[],charts=[];const SN="'Graficos Capso'!";const put=(r,c,v)=>{while(rows.length<=r)rows.push([]);rows[r][c]=v};
   const T=tomas.map(t=>({t,L:mxCapRows(t),sheet:"'BD CAPSO "+(CAP_TOMAS.indexOf(t)+1)+"'!"}));
