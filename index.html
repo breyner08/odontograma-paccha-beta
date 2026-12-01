@@ -820,17 +820,18 @@ function xlsxMake(sheets){const N=sheets.map((s,i)=>(s.name||'Hoja'+(i+1)).repla
   return zipMake(f,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
 
 /* ---------- Matriz IOS (formato BD_IOS: BD epidemiológica, Hoja1, prom.d_e, CPOD, CAPSO con resúmenes y gráficos, clave, censo, Hoja2) ---------- */
+const XFMT=ch=>ch.fmt||(ch.pct===false?'General':'0%');
 const XCOL=['4472C4','ED7D31','A5A5A5','FFC000','5B9BD5','70AD47','264478','9E480E'];
 function xChart(ch){const pct=ch.pct!==false;
   const strRef=(ref,a)=>'<c:strRef><c:f>'+xE(ref)+'</c:f><c:strCache><c:ptCount val="'+a.length+'"/>'+a.map((v,i)=>'<c:pt idx="'+i+'"><c:v>'+xE(v)+'</c:v></c:pt>').join('')+'</c:strCache></c:strRef>';
-  const numRef=(ref,a)=>'<c:numRef><c:f>'+xE(ref)+'</c:f><c:numCache><c:formatCode>'+(pct?'0%':'General')+'</c:formatCode><c:ptCount val="'+a.length+'"/>'+a.map((v,i)=>typeof v==='number'&&isFinite(v)?'<c:pt idx="'+i+'"><c:v>'+v+'</c:v></c:pt>':'').join('')+'</c:numCache></c:numRef>';
-  const lbl=(showP)=>'<c:dLbls><c:numFmt formatCode="'+(pct?'0%':'General')+'" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="800"/></a:pPr><a:endParaRPr lang="es-PE"/></a:p></c:txPr><c:showLegendKey val="0"/><c:showVal val="'+(showP?0:1)+'"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="'+(showP?1:0)+'"/><c:showBubbleSize val="0"/></c:dLbls>';
+  const numRef=(ref,a)=>'<c:numRef><c:f>'+xE(ref)+'</c:f><c:numCache><c:formatCode>'+XFMT(ch)+'</c:formatCode><c:ptCount val="'+a.length+'"/>'+a.map((v,i)=>typeof v==='number'&&isFinite(v)?'<c:pt idx="'+i+'"><c:v>'+v+'</c:v></c:pt>':'').join('')+'</c:numCache></c:numRef>';
+  const lbl=(showP)=>'<c:dLbls><c:numFmt formatCode="'+(showP?'0.0%':XFMT(ch))+'" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="800"/></a:pPr><a:endParaRPr lang="es-PE"/></a:p></c:txPr><c:showLegendKey val="0"/><c:showVal val="'+(showP?0:1)+'"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="'+(showP?1:0)+'"/><c:showBubbleSize val="0"/></c:dLbls>';
   const bar=ch.type==='bar';
   const ser=ch.series.map((s,i)=>'<c:ser><c:idx val="'+i+'"/><c:order val="'+i+'"/><c:tx><c:v>'+xE(s.name)+'</c:v></c:tx>'+(bar?'<c:spPr><a:solidFill><a:srgbClr val="'+XCOL[i%8]+'"/></a:solidFill></c:spPr><c:invertIfNegative val="0"/>':'')+
     (bar?'':s.cats.map((_,j)=>'<c:dPt><c:idx val="'+j+'"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="'+XCOL[j%8]+'"/></a:solidFill></c:spPr></c:dPt>').join(''))+lbl(!bar)+'<c:cat>'+strRef(s.catRef,s.cats)+'</c:cat><c:val>'+numRef(s.valRef,s.vals)+'</c:val></c:ser>').join('');
   const plot=bar?'<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>'+ser+'<c:gapWidth val="80"/><c:axId val="5001"/><c:axId val="5002"/></c:barChart>'+
       '<c:catAx><c:axId val="5001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="800"/></a:pPr><a:endParaRPr lang="es-PE"/></a:p></c:txPr><c:crossAx val="5002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>'+
-      '<c:valAx><c:axId val="5002"/><c:scaling><c:orientation val="minMax"/>'+(pct?'<c:max val="1"/><c:min val="0"/>':'')+'</c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="'+(pct?'0%':'General')+'" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="5001"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>'
+      '<c:valAx><c:axId val="5002"/><c:scaling><c:orientation val="minMax"/>'+(pct?'<c:max val="1"/><c:min val="0"/>':'')+'</c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="'+XFMT(ch)+'" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="5001"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>'
     :'<c:pieChart><c:varyColors val="1"/>'+ser+'<c:firstSliceAng val="0"/></c:pieChart>';
   return'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="es-PE" sz="1200" b="1"/><a:t>'+xE(ch.title)+'</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>'+plot+'</c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>'}
 function xDrawing(charts,base){return'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'+
@@ -864,20 +865,34 @@ function mxEpi(L){const H=['Interno','Sede','Comunidad','Grado y sección','N°'
     const ed=o.edad;const hasN=!!xSerial(r.nac)&&!!xSerial(r.fecha);
     rows.push([...row,++n,r.nombre,'',mxSexo12(r.sexo),{d:r.nac||''},{d:r.fecha||''},hasN?{f:'DATEDIF(I'+R+',J'+R+',"Y")',v:ed,s:'cc'}:mxNum(r.edad),{v:mxIHO(r),s:'num'},
       ...(o.P?[o.p.C,o.p.P,o.p.O,{f:'SUM(M'+R+':O'+R+')',v:o.p.C+o.p.P+o.p.O}]:['','','','']),...(o.D?[o.d.C,o.d.P,o.d.O,{f:'SUM(Q'+R+':S'+R+')',v:o.d.C+o.d.P+o.d.O}]:['','','','']),r.obs||'',{v:mxIHO(o.t1),s:'num'},{v:mxIHO(o.t2),s:'num'}])});
-  rows.push([],[undefined,undefined,undefined,undefined,undefined,{v:'Sexo: 1 = femenino, 2 = masculino. IHO = IHO-S (placa blanda + placa calcificada, Greene y Vermillion); en los controles la placa calcificada se registró como 0 (profilaxis y destartraje en el P.S. I-3 Paccha). CPOD en dentición permanente o mixta; ceod en decidua o mixta.',s:'note'}]);
+  if(0)rows.push([],[undefined,undefined,undefined,undefined,undefined,{v:'Sexo: 1 = femenino, 2 = masculino. IHO = IHO-S (placa blanda + placa calcificada, Greene y Vermillion); en los controles la placa calcificada se registró como 0 (profilaxis y destartraje en el P.S. I-3 Paccha). CPOD en dentición permanente o mixta; ceod en decidua o mixta.',s:'note'}]);
   return{name:'BD EPIDEMIOLOGICAS',rows,merges,freeze:3,heights:{2:30},cols:[22,10,30,22,5,38,6,6,12,12,6,7,5,5,5,6,5,5,5,6,22,10,8]}}
 function mxHoja1(L){const rows=[['Paciente','IHO Diagnóstico','Suma Sextantes','IHO 1 (Control 1)','Suma Sextantes','IHO 2 (Control 2)','Suma Sextantes','Evolución Final'].map(h=>({v:h,s:'hd'}))];
   L.forEach(o=>{const v0=mxIHO(o.t0),v1=mxIHO(o.t1),v2=mxIHO(o.t2);const last=v2!==''?v2:v1;const ev=v0===''?'Sin IHO de diagnóstico':last===''?'Sin control':last<v0?'Mejoró':last>v0?'Empeoró / Recaída':'Se mantuvo';
     rows.push([o.n,{v:v0,s:'num'},mxSext(o.t0),{v:v1,s:'num'},mxSext(o.t1),{v:v2,s:'num'},mxSext(o.t2),ev])});
-  rows.push([],[{v:'Paciente = N° de la hoja prom.d_e. Suma de sextantes = placa blanda + calcificada de cada sextante; IHO = suma ÷ sextantes registrados.',s:'note'}]);
+  if(0)rows.push([],[{v:'Paciente = N° de la hoja prom.d_e. Suma de sextantes = placa blanda + calcificada de cada sextante; IHO = suma ÷ sextantes registrados.',s:'note'}]);
   return{name:'Hoja1',rows,freeze:1,heights:{0:30},cols:[9,10,22,10,22,10,22,20]}}
-function mxProm(L){const rows=[[],[undefined,{v:'TOTAL DIAGNOSTICO EPIDEMIOLOGICO',s:'bold'},undefined,undefined,undefined,{v:'CPOD',s:'hdG'},{v:'',s:'hdG'},{v:'',s:'hdG'},{v:'',s:'hdG'},{v:'ceod',s:'hdG'},{v:'',s:'hdG'},{v:'',s:'hdG'},{v:'',s:'hdG'},{v:'CANTIDAD',s:'hdG'}],
-    ['personas','nombre','sexo','edad','IHO','C','P','O','CPOD','c','e','o','d',''].map(h=>({v:h,s:'hdG'}))];
-  L.forEach(o=>{const R=rows.length+1;rows.push([o.n,o.r.nombre,mxSexo12(o.r.sexo),o.edad==null?'':o.edad,{v:mxIHO(o.r),s:'num'},...(o.P?[o.p.C,o.p.P,o.p.O,{f:'SUM(F'+R+':H'+R+')',v:o.p.C+o.p.P+o.p.O}]:['','','','']),...(o.D?[o.d.C,o.d.P,o.d.O,{f:'SUM(J'+R+':L'+R+')',v:o.d.C+o.d.P+o.d.O}]:['','','','']),o.n])});
-  const a=4,b=rows.length;const col=c=>c+a+':'+c+b;const vals=c=>{const k='EFGHIJKLM'.indexOf(c);return L.map(o=>{const v=[mxIHO(o.r),...(o.P?[o.p.C,o.p.P,o.p.O,o.p.C+o.p.P+o.p.O]:['','','','']),...(o.D?[o.d.C,o.d.P,o.d.O,o.d.C+o.d.P+o.d.O]:['','','',''])][k];return v}).filter(v=>v!==''&&v!=null)};
-  rows.push([undefined,undefined,undefined,{v:'Promedio',s:'bold'},...'EFGHIJKLM'.split('').map(c=>({f:'IFERROR(AVERAGE('+col(c)+'),"")',v:(st(vals(c)).m==null?'':Math.round(st(vals(c)).m*100)/100),s:'num'}))]);
-  rows.push([undefined,undefined,undefined,{v:'D.E.',s:'bold'},...'EFGHIJKLM'.split('').map(c=>({f:'IFERROR(STDEV('+col(c)+'),"")',v:(st(vals(c)).sd==null?'':Math.round(st(vals(c)).sd*100)/100),s:'num'}))]);
-  return{name:'prom.d_e',rows,merges:['F2:I2','J2:M2'],freeze:3,cols:[9,38,6,6,7,5,5,5,6,5,5,5,6,9]}}
+function mxProm(L){const rows=[[],[undefined,{v:'TOTAL DIAGNOSTICO EPIDEMIOLOGICO',s:'bold'},undefined,undefined,undefined,{v:'CPOD',s:'hdG'},{v:'',s:'hdG'},{v:'',s:'hdG'},{v:'',s:'hdG'},{v:'ceod',s:'hdG'},{v:'',s:'hdG'},{v:'',s:'hdG'},{v:'',s:'hdG'},{v:'CANTIDAD',s:'bold'}],
+    ['personas','nombre','sexo','edad','IHO','C','P','O','CPOD','c','e','o','d'].map(h=>({v:h,s:'hdG'}))];
+  const C9='EFGHIJKLM'.split('');const vec=o=>{const p=o.P?o.p:{C:0,P:0,O:0},d=o.D?o.d:{C:0,P:0,O:0};return[mxIHO(o.r),p.C,p.P,p.O,p.C+p.P+p.O,d.C,d.P,d.O,d.C+d.P+d.O]};
+  /* agrupado por edad (mismos grupos que la hoja CPOD); al final de cada grupo: prom y d.e.; al final, el total general */
+  const G=[...new Set(L.map(mxAge))].sort((a,b)=>mxAgeOrd(a)-mxAgeOrd(b));const spans=[];let first=true;
+  const sumRows=(lab,set,rng,cnt)=>{const fem=set.filter(o=>o.r.sexo==='Femenino').length,mas=set.filter(o=>o.r.sexo==='Masculino').length;const R=rows.length+1;const ar=c=>rng.map(([a,b])=>c+a+':'+c+b).join(',');
+    rows.push([undefined,lab?{v:lab,s:'bold'}:undefined,{f:'COUNTIF('+ar('C')+',1)'.replace(/COUNTIF\(([^,]+,[^,]+.*),1\)/,m=>m),v:fem,s:'cc'},{v:'prom',s:'bold'},...C9.map((c,k)=>{const t=st(set.map(o=>vec(o)[k]).filter(v=>v!==''));return{f:'IFERROR(AVERAGE('+ar(c)+'),"")',v:t.m==null?'':t.m,s:'num1'}}),{f:'IFERROR(C'+R+'/'+cnt+'*100,"")',v:cnt?fem/cnt*100:'',s:'num1'},{v:'porcentaje',s:'note'}]);
+    rows.push([undefined,undefined,{v:mas,s:'cc'},{v:'de',s:'bold'},...C9.map((c,k)=>{const t=st(set.map(o=>vec(o)[k]).filter(v=>v!==''));return{f:'IFERROR(STDEV('+ar(c)+'),"")',v:t.sd==null?'':t.sd,s:'num1'}}),{f:'IFERROR(C'+(R+1)+'/'+cnt+'*100,"")',v:cnt?mas/cnt*100:'',s:'num1'}]);
+    /* COUNTIF no admite varios rangos: con varios grupos se suman */
+    const cf=k=>rng.map(([a,b])=>'COUNTIF(C'+a+':C'+b+','+k+')').join('+');rows[R-1][2].f=cf(1);rows[R][2].f=cf(2)};
+  G.forEach(g=>{const set=L.filter(o=>mxAge(o)===g).sort((a,b)=>(a.edad==null?999:a.edad)-(b.edad==null?999:b.edad)||a.r.nombre.localeCompare(b.r.nombre));const a=rows.length+1;
+    set.forEach((o,i)=>{const R=rows.length+1;const v=vec(o);rows.push([o.n,o.r.nombre,mxSexo12(o.r.sexo),o.edad==null?'':o.edad,{v:v[0],s:'num1'},v[1],v[2],v[3],{f:'SUM(F'+R+':H'+R+')',v:v[4]},v[5],v[6],v[7],{f:'SUM(J'+R+':L'+R+')',v:v[8]},i+1,i===set.length-1?{v:'total',s:'note'}:undefined])});
+    const b=rows.length;spans.push([a,b]);sumRows(first?'CUENTA':null,set,[[a,b]],set.length);first=false});
+  if(G.length>1){rows.push([]);sumRows('TOTAL GENERAL',L,spans,L.length)}
+  /* copia de la base epidemiológica a la derecha (columnas Q–AF), como en la matriz de referencia */
+  const HQ=['Apellidos y Nombres','Sexo','Fecha de Nacimiento','Fecha de Examen','Edad',' IHO','C','P','O','CPOD','c','e','o','ceod','Observación',' IHO control 1'];
+  const put=(R,c,v)=>{while(rows.length<R)rows.push([]);rows[R-1][c]=v};HQ.forEach((h,i)=>put(4,16+i,{v:h,s:'hd'}));
+  L.forEach((o,i)=>{const R=5+i,r=o.r;const hasN=!!xSerial(r.nac)&&!!xSerial(r.fecha);const p=o.P?o.p:null,d=o.D?o.d:null;
+    [r.nombre,mxSexo12(r.sexo),{d:r.nac||''},{d:r.fecha||''},hasN?{f:'DATEDIF(S'+R+',T'+R+',"Y")',v:o.edad,s:'cc'}:(o.edad==null?'':o.edad),{v:mxIHO(r),s:'num'},
+      ...(p?[p.C,p.P,p.O,{f:'SUM(W'+R+':Y'+R+')',v:p.C+p.P+p.O}]:['','','','']),...(d?[d.C,d.P,d.O,{f:'SUM(AA'+R+':AC'+R+')',v:d.C+d.P+d.O}]:['','','','']),r.obs||'',{v:mxIHO(o.t1),s:'num'}].forEach((v,k)=>put(R,16+k,v))});
+  return{name:'prom.d_e',rows,merges:['F2:I2','J2:M2'],freeze:3,cols:[9,38,6,7,7,6,6,6,7,6,6,6,6,9,11,3,34,6,12,12,6,7,5,5,5,6,5,5,5,6,18,10]}}
 function mxCpod(L){const rows=[],merges=[],H={};const m2=v=>({v:v==null?'':Math.round(v*1000)/1000,s:'num'});const put=(r,c,v)=>{while(rows.length<=r)rows.push([]);rows[r][c]=v};const hd=v=>({v,s:'hdG'});
   const groups=set=>[...new Set(set.map(mxAge))].filter(g=>g!=null).sort((a,b)=>mxAgeOrd(a)-mxAgeOrd(b));
   const idx=(r,c,s)=>xCol(c)+(r+1)+(s?':'+xCol(s[0])+(s[1]+1):'');
@@ -897,15 +912,14 @@ function mxCpod(L){const rows=[],merges=[],H={};const m2=v=>({v:v==null?'':Math.
     let r=r0+3;[...groups(set),null].forEach(g=>{const s=g==null?set:set.filter(o=>mxAge(o)===g);put(r,0,g==null?{v:'Total',s:'bold'}:/^\d+$/.test(g)?+g:g);put(r,1,g==null?{v:s.length,s:'bold'}:s.length);
       keys.forEach((k,i)=>{const t=st(s.map(k[1]));put(r,2+i*2,m2(t.m));put(r,3+i*2,m2(t.sd))});const t=st(s.map(o=>mxIHO(o.r)).filter(v=>v!==''));put(r,10,m2(t.m));put(r,11,m2(t.sd));r++});return r};
   const sD=L.filter(o=>o.D),sP=L.filter(o=>o.P);
-  let r=idxTab(0,'Índice ceod',sD,[['c',o=>o.d.C],['e',o=>o.d.P],['o',o=>o.d.O],['ceod',o=>o.d.C+o.d.P+o.d.O]]);sexTab(0,14,null,sD,mxAge,groups);
-  const r2=r+3;put(r2-1,0,{v:'',s:'def'});r=idxTab(r2,'Índice CPOD',sP,[['C',o=>o.p.C],['P',o=>o.p.P],['O',o=>o.p.O],['CPOD',o=>o.p.C+o.p.P+o.p.O]]);sexTab(r2,14,null,sP,mxAge,groups);
+  let r=idxTab(0,'Índice ceod',sD,[['c',o=>o.d.C],['e',o=>o.d.P],['o',o=>o.d.O],['ceod',o=>o.d.C+o.d.P+o.d.O]]);const rs=sexTab(0,14,null,sD,mxAge,groups);
+  const order=s=>['0, 11','12, 17','18, 29','30, 59','60 a más'].filter(g=>s.some(o=>mxStage(o.edad)===g));const rs2=sexTab(rs+1,14,null,L,o=>mxStage(o.edad),order);
+  const r2=Math.max(r+3,rs2+1);r=idxTab(r2,'Índice CPOD',sP,[['C',o=>o.p.C],['P',o=>o.p.P],['O',o=>o.p.O],['CPOD',o=>o.p.C+o.p.P+o.p.O]]);const rs3=sexTab(r2+2,14,null,sP,mxAge,groups);
   const r3=r+3;put(r3,0,hd('Edad'));put(r3,1,hd('Número de\nindividuos\nexaminados'));put(r3,2,hd('PROMEDIO IHO'));put(r3,3,hd(''));put(r3,4,hd(''));
     [0,1,2,3,4].forEach(c=>put(r3+1,c,hd('')));put(r3+2,0,hd(''));put(r3+2,1,hd(''));put(r3+2,2,hd('DIAGNOSTICO'));put(r3+2,3,hd('1ER CONTROL'));put(r3+2,4,hd('2DO CONTROL'));
     merges.push(idx(r3,0,[0,r3+2]),idx(r3,1,[1,r3+2]),idx(r3,2,[4,r3+1]));H[r3]=42;r=r3+3;
     [...groups(L),null].forEach(g=>{const s=g==null?L:L.filter(o=>mxAge(o)===g);put(r,0,g==null?{v:'TOTAL',s:'bold'}:/^\d+$/.test(g)?+g:g);put(r,1,g==null?{v:s.length,s:'bold'}:s.length);['t0','t1','t2'].forEach((k,i)=>put(r,2+i,m2(st(s.map(o=>mxIHO(o[k])).filter(v=>v!=='')).m)));r++});
-  const order=s=>['0, 11','12, 17','18, 29','30, 59','60 a más'].filter(g=>s.some(o=>mxStage(o.edad)===g));
-  sexTab(r3,14,'POBLACIÓN TOTAL EVALUADA POR ETAPA DE VIDA',L,o=>mxStage(o.edad),order);
-  const al=L.filter(o=>o.al);if(al.length){const rr=Math.max(r,r3+12)+3;sexTab(rr,14,String(al[0].sec),al,mxAge,groups)}
+  const al=L.filter(o=>o.al);if(al.length){const rr=Math.max(rs3+2,r3)+1;const ra=sexTab(rr+1,15,String(al[0].sec),al,mxAge,groups);sexTab(ra+2,15,'POBLACIÓN TOTAL EVALUADA (ALUMNOS, FAMILIAS Y COMUNIDAD)',L,o=>mxStage(o.edad),order)}
   return{name:'CPOD',rows,merges,heights:H,cols:[9,11,7,7,7,7,7,7,7,7,7,7,3,3,9,11,8,9,8,9]}}
 const MX_CAPH=['Marca temporal','NOMBRES Y APELLIDOS','EDAD','sexo','ETAPA','p0.','p1','p1.2','p2','p3','p2.','p3.','p4','CONOCE','p5.','p4.','p5','p6.','p6','p7.','p7','p8.','p8','p9.','p9','p10.','p10','p10.1.','p10.1','p10.2.','p10.2','p10.3.','CONSUM','p10.3','p11.','p11','USA','p12.','p12','cepilla','p13','COMIDA','p13.1.','p13.1','p13.2.','p13.2','p14.','p14','p15.','p15','p16.','p16','p16.1','p17.','p17','p18.','p18','p20','p21','p22','p23','p24','p25','p26','p27','SUMA','ACTITUD'];
 const MX_ETAPA=['Materno-infantil (0-5)','Niño (6-11)','Adolescente (12-17)','Adulto (18-59)','Adulto mayor (60 a más)'];
@@ -947,24 +961,25 @@ function mxCapSheet(toma,name){const L=mxCapRows(toma);const H=MX_CAPH;const row
     K.forEach((k,i)=>{put(8+i,cL,{v:k,s:'cc'});put(8+i,cO,{f:'IFERROR(AO'+(base+1+i)+'/AO'+(base+6)+'*100,"")',v:tot?cnt(k)/tot*100:'',s:'num1'})});
     put(13,cL,{v:'total',s:'bold'});put(13,cO,{f:'SUM(AO'+(base+8)+':AO'+(base+12)+')',v:tot?100:'',s:'num1'})}
   return{name,rows,freeze:1,heights:{0:31},filter:'A1:'+xCol(H.length-1)+Math.max(2,n+1),cols:MX_CAPW,hidden:MX_CAPHID.map(ci)}}
-function mxGraf(tomas){const rows=[],charts=[];const SN="'Graficos Capso'!";const put=(r,c,v)=>{while(rows.length<=r)rows.push([]);rows[r][c]=v};
-  const T=tomas.map(t=>({t,L:mxCapRows(t),sheet:"'BD CAPSO "+(CAP_TOMAS.indexOf(t)+1)+"'!"}));
-  const colOf=h=>MX_CAPH.indexOf(h);
-  const table=(r0,title,keys,favLab)=>{put(r0,0,{v:title,s:'bold'});put(r0+1,0,{v:'Pregunta',s:'hdG'});put(r0+1,1,{v:'Descripción',s:'hdG'});T.forEach((x,i)=>put(r0+1,2+i,{v:'% '+favLab+' — '+x.t.split(' (')[0],s:'hdG'}));
-    keys.forEach((k,j)=>{const r=r0+2+j;put(r,0,k);put(r,1,(CQ[k]||{}).t||k);T.forEach((x,i)=>{const c=xCol(colOf(k+'.')),n=x.L.length;const vs=x.L.map(r=>mxCapVal(r,k+'.'));const c0=vs.filter(v=>v===0).length,t=vs.filter(v=>v===0||v===1).length;
-      put(r,2+i,n?{f:'IFERROR(COUNTIF('+x.sheet+c+'2:'+c+(n+1)+',0)/(COUNTIF('+x.sheet+c+'2:'+c+(n+1)+',0)+COUNTIF('+x.sheet+c+'2:'+c+(n+1)+',1)),"")',v:t?c0/t:'',s:'pct'}:{v:'',s:'pct'})})});
-    const r1=r0+2,r2=r0+1+keys.length;charts.push({type:'bar',title:title,at:[T.length+3,r0],size:[10,Math.max(16,keys.length+8)],series:T.map((x,i)=>({name:x.t.split(' (')[0],catRef:SN+'$A$'+(r1+1)+':$A$'+(r2+1),cats:keys,valRef:SN+'$'+xCol(2+i)+'$'+(r1+1)+':$'+xCol(2+i)+'$'+(r2+1),vals:keys.map((_,j)=>{const v=rows[r1+j][2+i];return v&&typeof v.v==='number'?v.v:null})}))});
-    return r0+Math.max(keys.length+4,18)};
-  let r=table(0,'CONOCIMIENTOS',MX_KN,'sabe');r=table(r,'PRÁCTICAS',MX_PR,'favorable');
-  put(r,0,{v:'ACTITUD',s:'bold'});put(r+1,0,{v:'Toma',s:'hdG'});put(r+1,1,{v:'% favorable',s:'hdG'});put(r+1,2,{v:'% desfavorable',s:'hdG'});
-  T.forEach((x,i)=>{const c=xCol(colOf('ACTITUD')),n=x.L.length;const vs=x.L.map(r=>mxCapVal(r,'ACTITUD'));const f0=vs.filter(v=>v===0).length,t=vs.filter(v=>v===0||v===1).length;const rr=r+2+i,rng=x.sheet+c+'2:'+c+(n+1);
-    put(rr,0,x.t.split(' (')[0]);put(rr,1,n?{f:'IFERROR(COUNTIF('+rng+',0)/COUNT('+rng+'),"")',v:t?f0/t:'',s:'pct'}:'');put(rr,2,n?{f:'IFERROR(COUNTIF('+rng+',1)/COUNT('+rng+'),"")',v:t?(t-f0)/t:'',s:'pct'}:'')});
-  const ra=r+2,rb=r+1+T.length;charts.push({type:'bar',title:'ACTITUD',at:[T.length+3,r],size:[8,16],series:[['% favorable',1],['% desfavorable',2]].map(([nm,c])=>({name:nm,catRef:SN+'$A$'+(ra+1)+':$A$'+(rb+1),cats:T.map(x=>x.t.split(' (')[0]),valRef:SN+'$'+xCol(c)+'$'+(ra+1)+':$'+xCol(c)+'$'+(rb+1),vals:T.map((_,i)=>{const v=rows[ra+i][c];return v&&typeof v.v==='number'?v.v:null})}))});
-  r=r+Math.max(T.length+4,18);
-  {const x=T[0];put(r,0,{v:'ETAPA DE VIDA ('+x.t.split(' (')[0]+')',s:'bold'});put(r+1,0,{v:'Etapa',s:'hdG'});put(r+1,1,{v:'Cantidad',s:'hdG'});const cnt=MX_ETAPA.map((_,k)=>x.L.filter(q=>mxEt(q)===k).length);
-    MX_ETAPA.forEach((e,k)=>{const c=['F','G','I','J','M'][k];put(r+2+k,0,e);put(r+2+k,1,{f:'COUNTIF('+x.sheet+c+'2:'+c+(x.L.length+1)+',0)',v:cnt[k]})});
-    charts.push({type:'pie',pct:false,title:'ETAPA DE VIDA',at:[T.length+3,r],size:[8,16],series:[{name:'Cantidad',catRef:SN+'$A$'+(r+3)+':$A$'+(r+7),cats:MX_ETAPA,valRef:SN+'$B$'+(r+3)+':$B$'+(r+7),vals:cnt}]})}
-  return{name:'Graficos Capso',rows,charts,cols:[10,52,16,16,16]}}
+function mxGraf(cap){const rows=[],charts=[],merges=['A34:B34'];const put=(r,c,v)=>{while(rows.length<=r)rows.push([]);rows[r][c]=v};
+  ['p0','p1','p2','p3','p4'].forEach((p,i)=>put(i,0,p));put(33,0,{v:'PRACTICAS',s:'bold'});put(100,0,{v:'ACTITUDES',s:'bold'});
+  const n=cap.n;if(!n)return{name:'Graficos Capso',rows,merges,cols:[12,10]};
+  const S="'BD CAPSO 1'!",base=n+3,R=dr=>base+dr;const ci=c=>{let x=0;for(const ch of c)x=x*26+ch.charCodeAt(0)-64;return x-1};
+  const cell=(c,r)=>{const x=(cap.rows[r-1]||[])[ci(c)];return x==null?null:typeof x==='object'?(x.v!==undefined?x.v:null):x};
+  const cols=(a,b)=>{const o=[];for(let i=ci(a);i<=ci(b);i++)o.push(xCol(i));return o};
+  const rng=(a,ra,b,rb)=>S+'$'+a+'$'+ra+':$'+b+'$'+rb;
+  const serH=(name,cA,cB,r)=>({name,catRef:rng(cA,1,cB,1),cats:cols(cA,cB).map(c=>String(cell(c,1)||'')),valRef:rng(cA,r,cB,r),vals:cols(cA,cB).map(c=>{const v=cell(c,r);return typeof v==='number'?v:null})});
+  const serV=(name,cC,cV,ra,rb)=>{const rs=[];for(let r=ra;r<=rb;r++)rs.push(r);return{name,catRef:rng(cC,ra,cC,rb),cats:rs.map(r=>String(cell(cC,r)??'')),valRef:rng(cV,ra,cV,rb),vals:rs.map(r=>{const v=cell(cV,r);return typeof v==='number'?v:null})}};
+  const F={pct:false,fmt:'0.0'};
+  charts.push({type:'pie',title:'ETAPA DE VIDA',at:[1,0],size:[5,15],pct:false,fmt:'0',series:[{...serH('cantidad','F','M',R(1)),catRef:rng('F',R(0),'M',R(0)),cats:cols('F','M').map(c=>String(cell(c,R(0))||''))}]});
+  charts.push({type:'bar',title:'CONOCIMIENTOS',at:[1,16],size:[6,15],...F,series:[serH('sabe','O','AF',R(5)),serH('no sabe','O','AF',R(6))]});
+  charts.push({type:'bar',title:'p11',at:[1,33],size:[5,14],...F,series:[serV('p11','AG','AI',R(5),R(6))]});
+  charts.push({type:'pie',title:'P12',at:[1,49],size:[5,14],...F,series:[serV('P12','AK','AL',R(5),R(6))]});
+  charts.push({type:'pie',title:'P13',at:[1,65],size:[5,14],...F,series:[serV('P13','AN','AO',R(8),R(12))]});
+  charts.push({type:'bar',title:'PRACTICAS',at:[1,81],size:[5,14],...F,series:[serH('si','AQ','AY',R(5)),serH('no','AQ','AY',R(6))]});
+  charts.push({type:'bar',title:'PRACTICAS',at:[7,81],size:[5,14],...F,series:[serH('usa','BB','BD',R(5)),serH('no usa','BB','BD',R(6))]});
+  charts.push({type:'pie',title:'ACTITUD',at:[1,99],size:[5,14],...F,series:[serV('ACTITUD','BN','BO',R(5),R(6))]});
+  return{name:'Graficos Capso',rows,merges,charts,cols:[12,10]}}
 function mxClave(){const R=[['','','','femenino=0, masculino=1'],['','','','si=0, no= 1'],['','','','sabe=0, no sabe=1'],['ETAPA DE PREVENCIÓN','p0','Prevencion materno-infantil 0-6','consume= 0, No consume=1'],['','p1','Prevencion niño 6-11','usa=0, no usa=1'],['','p2','Prevencion adolescente 12-17','menor 6m=0, mayor 6m=1'],['','p3','Prevencion adulto 18-59','favorable= 0, desfavorable=1'],['','p4','Prevencion adulto mayor +60',''],
     ['CONOCIMIENTOS','p5','mencione 5 alimentos que causen daño a sus dientes',''],['','p6','por qué es importante cepillarse los dientes',''],['','p7','qué partes de la boca debe limpiar diariamente',''],['','p8','cada cuánto tiempo se debe ir al dentista',''],['','p9','a qué edad se debe ir por primera vez al dentista','sexo femenino=0, masculino=1'],['','p10','sabe qué es el fluor',''],['','p10.1','qué acción tiene',''],['','p10.2','qué alimentos tiene el fluor',''],['','p10.3','en qué otros productos se puede encontrar el fluor',''],
     ['PRACTICAS','p11','qué alimentos consumió usted ayer',''],['','p12','qué emplea usted para la limpieza de su boca',''],['','p13','cuántas veces al día se cepilla los dientes',''],['','p13.1','se cepilla los dientes después de cada comida',''],['','p13.2','se cepilla los dientes antes de dormir',''],['','p14','hace cuánto tiempo fue al dentista',''],['','p15','qué es lo que hace cuando tiene un dolor de muela',''],['','p16','¿emplea productos caseros para el dolor?',''],['','p16.1','Que producto',''],['','p17','consumo de sal',''],['','p18','en qué se basa para elegir la marca de pasta dental que compra',''],
@@ -976,20 +991,24 @@ function mxCenso(){const H=['Marca temporal','FAMILIA CASA','nombre y apellido',
     rows.push([{d:f.fecha||''},mxNum(f.num),m.nombre,mxNum(m.acude),m.dni||'',mxNum(m.rel),{d:m.nac||''},a!=null&&a>=0?a:mxNum(m.edad),mxNum(m.sexo),mxNum(m.civil),mxNum(m.gest),mxNum(m.instr),mxNum(m.col),mxNum(m.lab),mxNum(m.ocu),
       ...VK.map(k=>i===0?mxNum(V[k]):''),i===0?(f.enf||[]).filter(Boolean).join('; '):'',i===0?(f.mue||[]).filter(Boolean).join('; '):''])})});
   const n=rows.length-1,charts=[];
-  if(n){const r0=rows.length+2;const codes=(CEN.instr||[]).map(o=>o[0]);const labs=(CEN.instr||[]).map(o=>o[1]);const vals=rows.slice(1).map(r=>r[11]);
-    rows[r0]=[];rows[r0][10]={v:'GRADO DE INSTRUCCIÓN',s:'hdP'};rows[r0][11]={v:'cantidad',s:'hdP'};rows[r0][12]={v:'porcentaje',s:'hdP'};rows[r0][13]={v:'descripción',s:'hdP'};
-    codes.forEach((c,k)=>{const R=r0+2+k;const cnt=vals.filter(v=>String(v)===String(c)).length;rows[r0+1+k]=[];rows[r0+1+k][10]=mxNum(c);rows[r0+1+k][11]={f:'COUNTIF(L2:L'+(n+1)+','+xCol(10)+R+')',v:cnt};rows[r0+1+k][13]=labs[k]});
-    const RT=r0+2+codes.length,tot=vals.filter(v=>codes.map(String).includes(String(v))).length;rows[RT-1]=[];rows[RT-1][10]={v:'total',s:'bold'};rows[RT-1][11]={f:'SUM(L'+(r0+2)+':L'+(RT-1)+')',v:tot,s:'bold'};
-    codes.forEach((c,k)=>{const R=r0+2+k;rows[r0+1+k][12]={f:'IFERROR(L'+R+'/L$'+RT+',"")',v:tot?vals.filter(v=>String(v)===String(c)).length/tot:'',s:'pct'}});
-    charts.push({type:'bar',title:'GRADO DE INSTRUCCIÓN',at:[15,r0],size:[8,18],series:[{name:'porcentaje',catRef:"'BD CENSO'!$N$"+(r0+2)+':$N$'+(RT-1),cats:labs,valRef:"'BD CENSO'!$M$"+(r0+2)+':$M$'+(RT-1),vals:codes.map((c,k)=>{const v=rows[r0+1+k][12];return typeof v.v==='number'?v.v:null})}]})}
-  return{name:'BD CENSO',rows,charts,freeze:1,heights:{0:64},filter:'A1:Y'+Math.max(2,n+1),cols:[12,8,34,10,10,10,12,6,10,8,10,12,10,26,9,9,9,9,9,9,9,9,9,30,24]}}
-function mxHoja2(L){const H=['Apellidos y Nombres','Sexo','Fecha de Nacimiento','Fecha de Examen','Edad',' IHO','C','P','O','CPOD','c','e','o','ceod','Observación',' IHO control 1',' IHO control 2'];const rows=[H.map(h=>({v:h,s:'hd'}))];
-  L.forEach(o=>{const r=o.r,R=rows.length+1;const hasN=!!xSerial(r.nac)&&!!xSerial(r.fecha);
-    rows.push([r.nombre,mxSexo12(r.sexo),{d:r.nac||''},{d:r.fecha||''},hasN?{f:'DATEDIF(C'+R+',D'+R+',"Y")',v:o.edad,s:'cc'}:mxNum(r.edad),{v:mxIHO(r),s:'num'},
-      ...(o.P?[o.p.C,o.p.P,o.p.O,{f:'SUM(G'+R+':I'+R+')',v:o.p.C+o.p.P+o.p.O}]:['','','','']),...(o.D?[o.d.C,o.d.P,o.d.O,{f:'SUM(K'+R+':M'+R+')',v:o.d.C+o.d.P+o.d.O}]:['','','','']),r.obs||'',{v:mxIHO(o.t1),s:'num'},{v:mxIHO(o.t2),s:'num'}])});
-  return{name:'Hoja2',rows,freeze:1,filter:'A1:Q'+Math.max(2,rows.length),cols:[38,6,12,12,6,7,5,5,5,6,5,5,5,6,20,10,10]}}
+  /* resumen de grado de instrucción debajo de los datos (cantidad y porcentaje) y su gráfico, como en la matriz de referencia */
+  if(n){const codes=(CEN.instr||[]).map(o=>+o[0]);const vals=rows.slice(1).map(r=>r[11]);const r0=rows.length+5,last=n+1;const put=(R,c,v)=>{while(rows.length<R)rows.push([]);rows[R-1][c]=v};
+    const cnt=c=>vals.filter(v=>v===c).length,tot=codes.reduce((s,c)=>s+cnt(c),0);
+    codes.forEach((c,k)=>{put(r0+k,10,c);put(r0+k,11,{f:'COUNTIF(L2:L'+last+','+c+')',v:cnt(c)})});const RT=r0+codes.length;put(RT,10,{v:'total',s:'bold'});put(RT,11,{f:'SUM(L'+r0+':L'+(RT-1)+')',v:tot,s:'bold'});
+    codes.forEach((c,k)=>{put(RT+1+k,10,c);put(RT+1+k,11,{f:'IFERROR(L'+(r0+k)+'/L$'+RT+'*100,"")',v:tot?cnt(c)/tot*100:'',s:'num1'})});
+    const a=RT+1,b=RT+codes.length;charts.push({type:'bar',title:'GRADO DE INSTRUCCIÓN',pct:false,fmt:'0.0',at:[9,b+1],size:[4,14],series:[{name:'porcentaje',catRef:"'BD CENSO'!$K$"+a+':$K$'+b,cats:codes.map(String),valRef:"'BD CENSO'!$L$"+a+':$L$'+b,vals:codes.map(c=>tot?cnt(c)/tot*100:null)}]})}
+  return{name:'BD CENSO',rows,charts,freeze:1,heights:{0:64},filter:'A1:Y'+Math.max(2,n+1),cols:[12,8,34,10,10,10,12,6,10,8,10,12,10,10,9,9,9,9,9,9,9,9,9,30,24]}}
+function mxHoja2(L){const H=['Apellidos y Nombres','Sexo','Fecha de Nacimiento','Fecha de Examen','Edad',' IHO','C','P','O','CPOD','c','e','o','ceod','Observación',' IHO control 1'];const rows=[H.map(h=>({v:h,s:'hd'}))];
+  /* mismo orden por grupos de edad que prom.d_e; en Q, el promedio del IHO del control 1 de cada grupo */
+  const G=[...new Set(L.map(mxAge))].sort((a,b)=>mxAgeOrd(a)-mxAgeOrd(b));
+  G.forEach(g=>{const set=L.filter(o=>mxAge(o)===g).sort((a,b)=>(a.edad==null?999:a.edad)-(b.edad==null?999:b.edad)||a.r.nombre.localeCompare(b.r.nombre));const a=rows.length+1;
+    set.forEach(o=>{const r=o.r,R=rows.length+1;const hasN=!!xSerial(r.nac)&&!!xSerial(r.fecha);
+      rows.push([r.nombre,mxSexo12(r.sexo),{d:r.nac||''},{d:r.fecha||''},hasN?{f:'DATEDIF(C'+R+',D'+R+',"Y")',v:o.edad,s:'cc'}:(o.edad==null?'':o.edad),{v:mxIHO(r),s:'num'},
+        ...(o.P?[o.p.C,o.p.P,o.p.O,{f:'SUM(G'+R+':I'+R+')',v:o.p.C+o.p.P+o.p.O}]:['','','','']),...(o.D?[o.d.C,o.d.P,o.d.O,{f:'SUM(K'+R+':M'+R+')',v:o.d.C+o.d.P+o.d.O}]:['','','','']),r.obs||'',{v:mxIHO(o.t1),s:'num'}])});
+    const b=rows.length;const v1=set.map(o=>mxIHO(o.t1)).filter(v=>v!=='');rows[a-1][16]={v:'prom',s:'bold'};if(rows[a])rows[a][16]={f:'IFERROR(AVERAGE(P'+a+':P'+b+'),"")',v:v1.length?st(v1).m:'',s:'num'};else rows.push([...Array(16)].map(()=>undefined).concat([{f:'IFERROR(AVERAGE(P'+a+':P'+b+'),"")',v:v1.length?st(v1).m:'',s:'num'}]))});
+  return{name:'Hoja2',rows,freeze:1,cols:[38,6,12,12,6,7,5,5,5,6,5,5,5,6,20,10,9]}}
 async function matrizIOS(){const L=mxPersons();const tomas=CAP_TOMAS.filter((t,i)=>i===0||allCapso().some(r=>r.toma===t));
-  const sh=[mxEpi(L),mxHoja1(L),mxProm(L),mxCpod(L),mxCapSheet(tomas[0],'BD CAPSO 1'),mxGraf(tomas),mxClave()];if(allFam().length)sh.push(mxCenso());
+  const c1=mxCapSheet(tomas[0],'BD CAPSO 1');c1.n=mxCapRows(tomas[0]).length;const sh=[mxEpi(L),mxHoja1(L),mxProm(L),mxCpod(L),c1,mxGraf(c1),mxClave()];if(allFam().length)sh.push(mxCenso());
   tomas.slice(1).forEach(t=>sh.push(mxCapSheet(t,'BD CAPSO '+(CAP_TOMAS.indexOf(t)+1))));sh.push(mxHoja2(L));return xlsxMake(sh)}
 
 /* ---------- DOCX desde los bloques del informe ---------- */
